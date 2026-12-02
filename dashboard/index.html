@@ -959,7 +959,7 @@
     el.innerHTML = '<div style="overflow-x:auto"><table><tr class="faint" style="font-size:12px">'+
       '<th>Item</th><th>Qty</th><th style="text-align:right">Buy</th><th style="text-align:right">Sell</th><th style="text-align:right">P/L</th><th style="text-align:right">ROI</th><th style="text-align:right">When</th></tr>'+
       flips.map(function(f){
-        var tag = f.imported ? ' <span class="pill" style="font-size:10px" title="Imported from another tracker — counts toward all-time only">imported</span>' : '';
+        var tag = f.imported ? ' <span class="pill" style="font-size:10px" title="Imported from another tracker — counts in your totals and the all-time board, not the monthly leaderboard">imported</span>' : '';
         return '<tr><td><b>'+esc(f.item)+'</b>'+tag+'</td>'+
           '<td class="num">'+gp(f.quantity)+'</td>'+
           '<td class="num" style="text-align:right">'+gpShort(f.buy_price)+'</td>'+
