@@ -36,7 +36,12 @@
   .tier{font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;
     background:var(--panel2);color:var(--gold);text-transform:capitalize;}
   /* GE slot cards */
-  .sacct{margin:16px 0 8px;font-size:14px;letter-spacing:.02em} .sacct:first-child{margin-top:0}
+  .stabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}
+  .stabs::-webkit-scrollbar{display:none}
+  .stab{position:relative;flex:none;background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer;white-space:nowrap}
+  .stab.on{border-color:var(--gold);color:var(--ink);background:rgba(230,197,131,.08)}
+  .stab .scount{font-family:var(--mono);font-size:12px;color:var(--faint);margin-left:4px}
+  .sdot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--loss)}
   .scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
   .scard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2);display:flex;flex-direction:column;gap:5px;min-width:0}
   .scard.bad{border-color:rgba(242,114,111,.65);box-shadow:inset 0 0 0 1px rgba(242,114,111,.18)}
@@ -1151,7 +1156,10 @@
     function pct(n){ return (n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%"; }
     function cls(n){ return n>=0?"profit":"loss"; }
     var rows = filled.map(function(x){
-      return { account: x.account_id!=null ? x.account_id : x.account, name: x.account, html: slotCard(x) };
+      var c = x.card || {};
+      return { account: String(x.account_id!=null ? x.account_id : x.account), name: x.account, html: slotCard(x),
+        // Something to act on: likely filled, or undercut/outbid since listing.
+        attn: !!(x.likely_filled || c.position==="filled" || c.position==="undercut" || c.position==="outbid") };
     });
     function slotCard(x){
       var c = x.card || {};
@@ -1198,19 +1206,36 @@
           '<button class="btn-x" data-cancel="'+x.flip_id+'" title="Clear this slot">✕</button></span></div>'+
       '</div>';
     }
-    // One account: a single grid. Several: a heading per account so it's
-    // always clear which account a 2.3 or a 3.1 belongs to.
+    // One account: a single grid. Several: a tab per account, so each one
+    // reads on its own. A dot on a tab means a slot there needs a look
+    // (likely filled, undercut or outbid). The chosen tab is remembered.
     var groups = [];
     rows.forEach(function(r){
       var g = groups.length && groups[groups.length-1].account===r.account ? groups[groups.length-1] : null;
-      if(!g){ g = { account:r.account, name:r.name, cards:[] }; groups.push(g); }
-      g.cards.push(r.html);
+      if(!g){ g = { account:r.account, name:r.name, cards:[], attn:0 }; groups.push(g); }
+      g.cards.push(r.html); if(r.attn) g.attn++;
     });
-    el.innerHTML = groups.length===1 ? '<div class="scards">'+groups[0].cards.join("")+'</div>'
-      : groups.map(function(g){
-          return '<div class="sacct"><b>'+esc(g.name||"Account")+'</b> <span class="faint">· '+g.cards.length+' of 8 slots</span></div>'+
-            '<div class="scards">'+g.cards.join("")+'</div>';
-        }).join("");
+    if(groups.length===1){
+      el.innerHTML = '<div class="scards">'+groups[0].cards.join("")+'</div>';
+    } else {
+      var saved = window._slotAcct;
+      if(saved==null){ try { saved = localStorage.getItem("zf_slot_acct"); } catch(e){} }
+      var cur = groups.filter(function(g){ return g.account===saved; })[0] || groups[0];
+      el.innerHTML = '<div class="stabs" role="tablist">'+groups.map(function(g){
+          var on = g===cur;
+          return '<button class="stab'+(on?" on":"")+'" role="tab" aria-selected="'+on+'" data-acct="'+esc(g.account)+'">'+
+            esc(g.name||"Account")+' <span class="scount">'+g.cards.length+'/8</span>'+
+            (g.attn?'<span class="sdot" title="'+g.attn+' slot'+(g.attn===1?'':'s')+' need a look"></span>':'')+'</button>';
+        }).join("")+'</div>'+
+        '<div class="scards">'+cur.cards.join("")+'</div>';
+      el.querySelectorAll("[data-acct]").forEach(function(b){
+        b.onclick = function(){
+          window._slotAcct = b.getAttribute("data-acct");
+          try { localStorage.setItem("zf_slot_acct", window._slotAcct); } catch(e){}
+          renderSlots(window._lastSlotsPayload);
+        };
+      });
+    }
     // Live count-up of each offer's age; one shared ticker, reset on every render.
     function tickAges(){
       el.querySelectorAll(".age[data-age]").forEach(function(sp){
