@@ -72,6 +72,7 @@
   .amargin{font-size:18px;font-weight:700;white-space:nowrap}
   .atags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;cursor:pointer}
   .atag{font-size:12px;padding:2px 8px;border-radius:7px;border:1px solid var(--line);color:var(--muted)}
+  .atag.mkt{border-color:rgba(230,197,131,.45);color:var(--gold)}
   .atag.good{border-color:rgba(99,215,155,.5);color:var(--profit)} .atag.bad{border-color:rgba(242,114,111,.5);color:var(--loss)}
   .achev{margin-left:auto}
   .aparts{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
@@ -329,7 +330,7 @@
 
   <div class="card">
     <div class="sec-title">🔨 Assembly margins</div>
-    <div class="faint" style="font-size:12px;margin:-4px 0 10px">Buy the parts, assemble, sell the result, after the 2% GE tax. Tier 90+ weapons and armour whose parts are all on the GE. Margin = parts bought at instant-sell, product sold at instant-buy. <b class="profit">⚡ Instant arb</b> means buying the parts and selling the result instantly still profits.</div>
+    <div class="faint" style="font-size:12px;margin:-4px 0 10px">Buy the parts, assemble, sell the result, after the 2% GE tax. Tier 90+ weapons and armour whose parts are all on the GE. Margin = parts bought at instant-sell, product sold at instant-buy. <b class="profit">💰 Instant arb</b> means buying the parts and selling the result instantly still profits.</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
       <span class="faint">Show</span>
       <button class="wchip on" data-akind="all">All</button><button class="wchip" data-akind="weapon">Weapons</button><button class="wchip" data-akind="armour">Armour</button>
@@ -472,7 +473,8 @@
     $("#asm-list").innerHTML = rows.map(function(r){
       var open = !!ASM.open[r.item_id];
       var tags = (r.margin>0 ? '<span class="atag good">Profitable</span>' : '<span class="atag bad">Loss</span>')+
-        (r.instant_arb ? '<span class="atag good">⚡ Instant arb</span>' : '')+
+        (r.instant_arb ? '<span class="atag good">💰 Instant arb</span>' : '')+
+        (r.market ? '<span class="atag mkt" title="Community market this item trades in">'+esc((r.market_emoji||"")+" "+r.market)+'</span>' : '')+
         (r.sets_per_day!=null ? '<span class="atag">'+gp(r.sets_per_day)+(r.sets_per_day===1?' set':' sets')+'/day</span>' : '');
       var parts = open ? '<div class="aparts">'+r.parts.map(function(p){
           return '<div class="apart"><span>'+(p.qty>1?gp(p.qty)+' × ':'')+esc(p.name)+'</span><span class="num">'+gp(p.instant_sell*p.qty)+'</span></div>';
