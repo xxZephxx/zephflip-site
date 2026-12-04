@@ -269,29 +269,6 @@
   </div>
 
   <div class="card">
-    <div class="sec-title">📋 Report a trade / offer</div>
-    <div class="row">
-      <select id="r-type">
-        <option value="NIB">Bought</option>
-        <option value="NIS">Sold</option>
-        <option value="PB">Buy offer</option>
-        <option value="PS">Sell offer</option>
-      </select>
-      <input id="r-item" class="grow" placeholder="item — e.g. tume light" autocomplete="off">
-    </div>
-    <div class="row" style="margin-top:8px">
-      <input id="r-notes" class="grow" placeholder="notes (optional) — personal · pvm drop · clue drop · p2p" autocomplete="off">
-    </div>
-    <div class="row" style="margin-top:8px">
-      <input id="r-price" class="grow" placeholder="price — 192.5 = 192.5m · 2.1b · 7,000 exact" autocomplete="off">
-      <input id="r-qty" placeholder="qty" value="1" style="width:60px">
-      <input id="r-slot" placeholder="slot" title="GE slot, account first: 1-8 on your first account, 2.1-2.8 on the second (2.1 = account 2, slot 1)" style="width:64px">
-      <button class="btn btn-gold" id="r-submit">Submit</button>
-    </div>
-    <div class="status" id="r-status"></div>
-  </div>
-
-  <div class="card">
     <div class="sec-title">🎰 Your GE slots</div>
     <div class="faint" style="font-size:12px;margin:-4px 0 10px">A <b style="color:#69d391">✓ likely sold / bought</b> tag means the live market has crossed your resting offer — same signal as the Discord fill alerts.</div>
     <div id="slots"><div class="faint">Loading…</div></div>
@@ -861,6 +838,10 @@
       };
     });
     var add = el.querySelector("#a-add");
+    ["#a-name", "#a-cash"].forEach(function(sel){
+      var box = el.querySelector(sel);
+      if(box) box.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); add.click(); } });
+    });
     if(add) add.onclick = function(){
       var name = el.querySelector("#a-name").value.trim(); if(!name) return;
       var cash = el.querySelector("#a-cash").value.trim();
@@ -1817,35 +1798,6 @@
     return n.toLocaleString("en-US");
   }
 
-  $("#r-submit").onclick = function(){
-    // In-flight guard: a double-click (or a held Enter, which key-repeats)
-    // filed the trade TWICE — two real ledger rows and a double cash debit.
-    if(window._reportBusy) return;
-    var body = { type:$("#r-type").value, item:$("#r-item").value.trim(),
-      price:parseGp($("#r-price").value), quantity:parseInt($("#r-qty").value||"1",10) };
-    var slot = $("#r-slot").value.trim(); if(slot) body.slot = slot;
-    var notes = $("#r-notes").value.trim(); if(notes) body.notes = notes;
-    if(!body.item){ setStatus($("#r-status"),"Enter an item.","err"); return; }
-    if(isNaN(body.price)){ setStatus($("#r-status"),"Couldn't read the price — use e.g. 192.5 (millions), 2.1b, or 7,000 for exact gp.","err"); return; }
-    window._reportBusy = true; $("#r-submit").disabled = true;
-    var unbusy = function(){ window._reportBusy = false; $("#r-submit").disabled = false; };
-    setStatus($("#r-status"),"Submitting…");
-    var entered = body.price;
-    api("/api/report",{method:"POST",body:body}).then(function(j){
-      unbusy();
-      var tag = j.personal ? " Filed as personal — outside community stats & slots."
-        : j.drop ? (" Filed as "+j.drop+" drop income.")
-        : j.p2p ? " Filed as P2P — no GE tax." : "";
-      var msg = j.quarantined ? ("⚠️ "+(j.warning||"held for review"))
-        : j.price_adjusted ? ("✅ Reported at "+gpShort(j.price)+" — read "+gp(entered)+" as "+gpShort(j.price)+"."+tag)
-        : ("✅ Reported."+tag);
-      setStatus($("#r-status"), msg, j.quarantined?"":"ok");
-      $("#r-item").value=""; $("#r-price").value=""; $("#r-slot").value=""; $("#r-qty").value="1"; $("#r-notes").value="";
-      loadSlots();
-      MR.page = 0; loadMyReports();
-    }).catch(function(e){ unbusy(); setStatus($("#r-status"), e.message, "err"); });
-  };
-
   // ---- My reports: a member deletes their own mistaken reports. Delete only —
   // there is deliberately no price edit here (the API has no route for one).
   var MR = { page:0, q:"" };
@@ -1937,8 +1889,6 @@
   }
   enterSubmits(["#w-item"], "#w-add");
   enterSubmits(["#mr-q"], "#mr-go");
-  enterSubmits(["#a-name", "#a-cash"], "#a-add");
-  enterSubmits(["#r-item", "#r-notes", "#r-price", "#r-qty", "#r-slot"], "#r-submit");
 
   $("#w-add").onclick = function(){
     var item = $("#w-item").value.trim();
