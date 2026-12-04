@@ -100,6 +100,10 @@
   .ao-trade{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
   .ao-avg{border-top:1px dashed var(--line);margin-top:4px;padding-top:5px;font-weight:700}
   .ao-24{font-size:12px;margin-top:8px}
+  .ao-side{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}
+  .ao-sidebtn{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:9px;font-size:14px;cursor:pointer}
+  .ao-sidebtn.on[data-ao-side="buy"]{border-color:var(--gold);color:var(--gold);background:rgba(230,197,131,.08)}
+  .ao-sidebtn.on[data-ao-side="sell"]{border-color:var(--loss);color:var(--loss);background:rgba(242,114,111,.08)}
   .ao-form{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:12px}
   .ao-form input{width:100%;box-sizing:border-box;margin:0}
   .bshort{display:none}
@@ -388,7 +392,7 @@
   </div><!-- /#tab-assembly -->
 <div id="ao" class="ao-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="ao-title">
   <div class="ao-panel">
-    <div class="ao-top"><b id="ao-title">Add a buy offer</b><button class="btn-x" id="ao-close" aria-label="Close">✕</button></div>
+    <div class="ao-top"><b id="ao-title">Add an offer</b><button class="btn-x" id="ao-close" aria-label="Close">✕</button></div>
     <input id="ao-q" placeholder="Search an item (e.g. ekz, bolg, spider leg)" autocomplete="off">
     <div id="ao-results"></div>
     <div id="ao-item"></div>
@@ -505,11 +509,11 @@
     if(next){ img.removeAttribute("data-next"); img.src = next; } else { img.style.display = "none"; }
   };
 
-  // ---- Add a buy offer to an empty slot: search → prices → place offer ----
-  var AO = { slot: null, item: null, timer: null, seq: 0 };
+  // ---- Add a buy or sell offer to an empty slot: search → prices → place ----
+  var AO = { slot: null, item: null, timer: null, seq: 0, side: "buy" };
   function openAddOffer(slot, account){
-    AO.slot = slot; AO.item = null;
-    $("#ao-title").textContent = "Slot "+slot+(account?" · "+account:"")+" — add a buy offer";
+    AO.slot = slot; AO.item = null; AO.side = "buy";
+    $("#ao-title").textContent = "Slot "+slot+(account?" · "+account:"")+" — add an offer";
     $("#ao-q").value = ""; $("#ao-results").innerHTML = ""; $("#ao-item").innerHTML = "";
     setStatus($("#ao-status"), "");
     $("#ao").classList.remove("hidden");
@@ -569,14 +573,36 @@
             (as!=null?'<div class="ao-trade ao-avg"><span>Average</span><span class="num">'+gp(as)+'</span></div>':'')+'</div>'+
         '</div>'+
         ((d.avg_buy_24h||d.avg_sell_24h)?'<div class="faint ao-24">24h average · buy '+(d.avg_buy_24h?gp(d.avg_buy_24h):"—")+' · sell '+(d.avg_sell_24h?gp(d.avg_sell_24h):"—")+'</div>':'')+
+        '<div class="ao-side" role="tablist">'+
+          '<button class="ao-sidebtn" data-ao-side="buy">Buy offer</button>'+
+          '<button class="ao-sidebtn" data-ao-side="sell">Sell offer</button>'+
+        '</div>'+
         '<div class="ao-form">'+
-          '<label><span class="ao-lab">Buy price (each)</span><input id="ao-price" autocomplete="off" inputmode="decimal" value="'+esc(gpInput(d.instant_sell||d.instant_buy||""))+'"></label>'+
+          '<label><span class="ao-lab" id="ao-price-lab">Price (each)</span><input id="ao-price" autocomplete="off" inputmode="decimal"></label>'+
           '<label><span class="ao-lab">Quantity</span><input id="ao-qty" autocomplete="off" inputmode="numeric" value="1"></label>'+
         '</div>'+
-        '<div class="faint" style="font-size:12px;margin-top:4px">Pre-filled with the current instant-sell price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.</div>'+
-        '<button class="btn" id="ao-place" style="margin-top:10px;width:100%">Place buy offer in slot '+esc(AO.slot)+'</button>';
+        '<div class="faint" id="ao-hint" style="font-size:12px;margin-top:4px"></div>'+
+        '<button class="btn" id="ao-place" style="margin-top:10px;width:100%"></button>';
+      $("#ao-item").querySelectorAll("[data-ao-side]").forEach(function(b){
+        b.onclick = function(){ setAddOfferSide(b.getAttribute("data-ao-side")); };
+      });
+      setAddOfferSide(AO.side);
       $("#ao-place").onclick = placeAddOffer;
     }).catch(function(e){ $("#ao-item").innerHTML = '<div class="faint">'+esc(e.message)+'</div>'; });
+  }
+  // Buy offers pre-fill the current instant-sell price (where patient buys
+  // fill); sell offers the current instant-buy price (where patient sells fill).
+  function setAddOfferSide(side){
+    AO.side = side;
+    var d = AO.item || {}, buy = side==="buy";
+    $("#ao-item").querySelectorAll("[data-ao-side]").forEach(function(b){
+      b.classList.toggle("on", b.getAttribute("data-ao-side")===side);
+    });
+    $("#ao-price-lab").textContent = buy ? "Buy price (each)" : "Sell price (each)";
+    $("#ao-price").value = gpInput(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
+    $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
+    $("#ao-place").textContent = "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot;
+    setStatus($("#ao-status"), "");
   }
   function placeAddOffer(){
     if(!AO.item || AO._busy) return;
@@ -584,7 +610,7 @@
     if(isNaN(price) || price<=0){ setStatus($("#ao-status"),"Couldn't read the price — use e.g. 192.5 (millions), 2.1b, or 7,000 for exact gp.","err"); return; }
     if(!(qty>0)){ setStatus($("#ao-status"),"Quantity must be 1 or more.","err"); return; }
     AO._busy = true; $("#ao-place").disabled = true; setStatus($("#ao-status"),"Placing…");
-    api("/api/report",{method:"POST",body:{type:"PB", item:AO.item.item, price:price, quantity:qty, slot:AO.slot}})
+    api("/api/report",{method:"POST",body:{type:AO.side==="sell"?"PS":"PB", item:AO.item.item, price:price, quantity:qty, slot:AO.slot}})
       .then(function(){ AO._busy = false; closeAddOffer(); loadSlots(); })
       .catch(function(e){ AO._busy = false; $("#ao-place").disabled = false; setStatus($("#ao-status"), e.message, "err"); });
   }
@@ -1300,7 +1326,7 @@
         attn: !!(x.likely_filled || c.position==="filled" || c.position==="undercut" || c.position==="outbid") };
     });
     function emptySlot(x){
-      return '<button class="sempty" data-add-slot="'+esc(String(x.slot))+'" data-acct-name="'+esc(x.account||"")+'" title="Add a buy offer to slot '+esc(String(x.slot))+'">'+
+      return '<button class="sempty" data-add-slot="'+esc(String(x.slot))+'" data-acct-name="'+esc(x.account||"")+'" title="Add a buy or sell offer to slot '+esc(String(x.slot))+'">'+
         '<span class="snum">'+esc(String(x.slot))+'</span><span class="splus">＋ Offer</span></button>';
     }
     function slotCard(x){
