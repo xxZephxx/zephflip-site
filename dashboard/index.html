@@ -36,6 +36,14 @@
   .tier{font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;
     background:var(--panel2);color:var(--gold);text-transform:capitalize;}
   /* GE slot cards */
+  .sbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);font-size:14px}
+  .sbar .scash b{font-size:15px}
+  .sbar-edit,.sbar-more{display:flex;gap:6px;align-items:center}
+  .sbar-more{margin-left:auto}
+  .sbar input{margin:0;width:150px}
+  .sbar .btn-ghost,.sbar .btn-x{padding:6px 10px;font-size:13px}
+  .sbar-add input{flex:1;min-width:140px}
+  .stab.sadd{color:var(--gold);border-style:dashed}
   .stabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}
   .stabs::-webkit-scrollbar{display:none}
   .stab{position:relative;flex:none;background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer;white-space:nowrap}
@@ -77,6 +85,11 @@
   .achev{margin-left:auto}
   .aparts{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
   .apart{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+  .aright{display:flex;align-items:center;gap:8px}
+  .aoffer{background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:7px;padding:2px 7px;font-size:11px;cursor:pointer;white-space:nowrap}
+  .aoffer.sell{border-color:var(--loss);color:var(--loss)}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);background:var(--panel2);border:1px solid var(--profit);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:all .2s;z-index:60;max-width:90vw}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
   .apart.tot{border-top:1px dashed var(--line);margin-top:4px;padding-top:6px;font-weight:700}
   /* Empty slot: + Offer */
   .sempty{display:flex;align-items:center;justify-content:center;gap:10px;min-height:150px;border:1.5px dashed rgba(230,197,131,.45);border-radius:14px;background:transparent;color:var(--gold);font-size:15px;letter-spacing:.06em;cursor:pointer;position:relative}
@@ -104,12 +117,19 @@
   .ao-sidebtn{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:9px;font-size:14px;cursor:pointer}
   .ao-sidebtn.on[data-ao-side="buy"]{border-color:var(--gold);color:var(--gold);background:rgba(230,197,131,.08)}
   .ao-sidebtn.on[data-ao-side="sell"]{border-color:var(--loss);color:var(--loss);background:rgba(242,114,111,.08)}
+  .ao-slotpick{display:block;margin-top:10px} .ao-slotpick select{width:100%}
+  .ao-full{margin-top:10px;color:var(--loss);font-size:13px}
   .ao-form{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:12px}
   .ao-form input{width:100%;box-sizing:border-box;margin:0}
   .bshort{display:none}
   /* Phones: two slot cards per row, compact. */
   @media (max-width:700px){
     .blong{display:none} .bshort{display:inline}
+    .sbar{padding:8px 10px;gap:6px 6px;font-size:13px}
+    .sbar .scash{flex:1 1 100%}
+    .sbar-edit{flex:1 1 0;min-width:0} .sbar input{width:100%;min-width:0}
+    .sbar-more{margin-left:0;gap:4px}
+    .sbar .btn-ghost,.sbar .btn-x{padding:5px 8px;font-size:12px}
     .scards{grid-template-columns:1fr 1fr;gap:8px}
     .scard{padding:9px 10px;border-radius:12px;gap:3px}
     .snum{min-width:22px;height:22px;font-size:11px;padding:0 5px}
@@ -227,9 +247,9 @@
 
   <div class="tabs" role="tablist">
     <button class="tab active" id="tab-btn-trade" role="tab" aria-selected="true">🎰 Trading desk</button>
+    <button class="tab" id="tab-btn-assembly" role="tab" aria-selected="false">🔨 Assembly</button>
     <button class="tab" id="tab-btn-stats" role="tab" aria-selected="false">📈 Performance</button>
     <button class="tab" id="tab-btn-reports" role="tab" aria-selected="false">🗑️ My reports</button>
-    <button class="tab" id="tab-btn-assembly" role="tab" aria-selected="false">🔨 Assembly</button>
   </div>
 
   <div id="tab-trade">
@@ -275,19 +295,10 @@
     <div class="sec-title">🎰 Your GE slots</div>
     <div class="faint" style="font-size:12px;margin:-4px 0 10px">A <b style="color:#69d391">✓ likely sold / bought</b> tag means the live market has crossed your resting offer — same signal as the Discord fill alerts.</div>
     <div id="slots"><div class="faint">Loading…</div></div>
-  </div>
-
-  <div class="card">
-    <div class="sec-title">💼 Accounts &amp; cash</div>
-    <div id="accounts"><div class="faint">Loading…</div></div>
-    <div class="row" style="margin-top:10px">
-      <input id="a-name" placeholder="new account name" autocomplete="off">
-      <input id="a-cash" placeholder="starting cash (e.g. 5b)" autocomplete="off">
-      <button class="btn btn-ghost" id="a-add">Add account</button>
-    </div>
     <div class="status" id="a-status"></div>
     <div class="faint" id="portfolio" style="margin-top:8px"></div>
   </div>
+
 
   <div class="card">
     <div class="sec-title">👀 Watchlist <span id="w-updated" class="faint" style="float:right;font-weight:400;letter-spacing:0;text-transform:none;font-size:11px"></span></div>
@@ -511,13 +522,26 @@
 
   // ---- Add a buy or sell offer to an empty slot: search → prices → place ----
   var AO = { slot: null, item: null, timer: null, seq: 0, side: "buy" };
-  function openAddOffer(slot, account){
-    AO.slot = slot; AO.item = null; AO.side = "buy";
-    $("#ao-title").textContent = "Slot "+slot+(account?" · "+account:"")+" — add an offer";
+  // Empty slots across every account, from the latest slots snapshot:
+  // [{slot:"2.3", account:"Alt", account_id:2}], current account tab first.
+  function emptySlots(){
+    var list = ((window._lastSlotsPayload||{}).slots||[]).filter(function(x){ return !x.item; });
+    var cur = window._slotAcct;
+    return list.filter(function(x){ return String(x.account_id)===cur; })
+      .concat(list.filter(function(x){ return String(x.account_id)!==cur; }));
+  }
+  // slot: a slot label ("2.3"), or null to pick one of the empty slots.
+  // opts: {item, qty, side} to open straight on an item (Assembly cards).
+  function openAddOffer(slot, account, opts){
+    opts = opts || {};
+    AO.slot = slot; AO.item = null; AO.side = opts.side || "buy"; AO.qty = opts.qty || 1;
+    $("#ao-title").textContent = slot ? "Slot "+slot+(account?" · "+account:"")+" — add an offer" : "Add an offer to a slot";
     $("#ao-q").value = ""; $("#ao-results").innerHTML = ""; $("#ao-item").innerHTML = "";
+    $("#ao-q").classList.toggle("hidden", !!opts.item);
     setStatus($("#ao-status"), "");
     $("#ao").classList.remove("hidden");
-    setTimeout(function(){ $("#ao-q").focus(); }, 30);
+    if(opts.item){ pickAddOffer(opts.item); }
+    else { setTimeout(function(){ $("#ao-q").focus(); }, 30); }
   }
   function closeAddOffer(){ $("#ao").classList.add("hidden"); }
   $("#ao-close").onclick = closeAddOffer;
@@ -579,8 +603,9 @@
         '</div>'+
         '<div class="ao-form">'+
           '<label><span class="ao-lab" id="ao-price-lab">Price (each)</span><input id="ao-price" autocomplete="off" inputmode="decimal"></label>'+
-          '<label><span class="ao-lab">Quantity</span><input id="ao-qty" autocomplete="off" inputmode="numeric" value="1"></label>'+
+          '<label><span class="ao-lab">Quantity</span><input id="ao-qty" autocomplete="off" inputmode="numeric" value="'+esc(String(AO.qty||1))+'"></label>'+
         '</div>'+
+        (AO.slot ? '' : slotPicker())+
         '<div class="faint" id="ao-hint" style="font-size:12px;margin-top:4px"></div>'+
         '<button class="btn" id="ao-place" style="margin-top:10px;width:100%"></button>';
       $("#ao-item").querySelectorAll("[data-ao-side]").forEach(function(b){
@@ -601,18 +626,38 @@
     $("#ao-price-lab").textContent = buy ? "Buy price (each)" : "Sell price (each)";
     $("#ao-price").value = gpInput(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
     $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
-    $("#ao-place").textContent = "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot;
+    $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
     setStatus($("#ao-status"), "");
+  }
+  function slotPicker(){
+    var empty = emptySlots();
+    if(!empty.length) return '<div class="ao-full">All your GE slots are full — clear one on the Trading desk first.</div>';
+    return '<label class="ao-slotpick"><span class="ao-lab">Slot</span><select id="ao-slot">'+empty.map(function(x){
+      return '<option value="'+esc(String(x.slot))+'">'+esc((x.account||"Account")+" · slot "+x.slot)+'</option>';
+    }).join("")+'</select></label>';
   }
   function placeAddOffer(){
     if(!AO.item || AO._busy) return;
+    var slot = AO.slot || ($("#ao-slot") && $("#ao-slot").value);
+    if(!slot){ setStatus($("#ao-status"),"No empty slot to put it in — clear one first.","err"); return; }
     var price = parseGp($("#ao-price").value), qty = parseInt($("#ao-qty").value||"1", 10);
     if(isNaN(price) || price<=0){ setStatus($("#ao-status"),"Couldn't read the price — use e.g. 192.5 (millions), 2.1b, or 7,000 for exact gp.","err"); return; }
     if(!(qty>0)){ setStatus($("#ao-status"),"Quantity must be 1 or more.","err"); return; }
     AO._busy = true; $("#ao-place").disabled = true; setStatus($("#ao-status"),"Placing…");
-    api("/api/report",{method:"POST",body:{type:AO.side==="sell"?"PS":"PB", item:AO.item.item, price:price, quantity:qty, slot:AO.slot}})
-      .then(function(){ AO._busy = false; closeAddOffer(); loadSlots(); })
+    api("/api/report",{method:"POST",body:{type:AO.side==="sell"?"PS":"PB", item:AO.item.item, price:price, quantity:qty, slot:slot}})
+      .then(function(){
+        AO._busy = false; closeAddOffer(); loadSlots();
+        if(!AO.slot) flash("✅ "+(AO.side==="sell"?"Sell":"Buy")+" offer for "+AO.item.item+" placed in slot "+slot+".");
+      })
       .catch(function(e){ AO._busy = false; $("#ao-place").disabled = false; setStatus($("#ao-status"), e.message, "err"); });
+  }
+
+  // Small confirmation toast at the bottom of the screen.
+  function flash(msg){
+    var t = $("#toast");
+    if(!t){ t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add("on");
+    clearTimeout(flash._t); flash._t = setTimeout(function(){ t.classList.remove("on"); }, 3200);
   }
 
   // ---- Assembly margins: buy the parts, assemble, sell after tax ----
@@ -637,10 +682,12 @@
         (r.market ? '<span class="atag mkt" title="Community market this item trades in">'+esc((r.market_emoji||"")+" "+r.market)+'</span>' : '')+
         (r.sets_per_day!=null ? '<span class="atag">'+gp(r.sets_per_day)+(r.sets_per_day===1?' set':' sets')+'/day</span>' : '');
       var parts = open ? '<div class="aparts">'+r.parts.map(function(p){
-          return '<div class="apart"><span>'+(p.qty>1?gp(p.qty)+' × ':'')+esc(p.name)+'</span><span class="num">'+gp(p.instant_sell*p.qty)+'</span></div>';
+          return '<div class="apart"><span>'+(p.qty>1?gp(p.qty)+' × ':'')+esc(p.name)+'</span><span class="aright"><span class="num">'+gp(p.instant_sell*p.qty)+'</span>'+
+            '<button class="aoffer" data-asm-offer="'+esc(p.name)+'" data-asm-qty="'+p.qty+'" data-asm-side="buy" title="Put a buy offer for '+esc(p.name)+' in one of your empty slots">＋ Offer</button></span></div>';
         }).join("")+
         '<div class="apart tot"><span>Parts cost</span><span class="num">'+gp(r.parts_cost)+'</span></div>'+
-        '<div class="apart"><span>Sells for (instant-buy)</span><span class="num">'+gp(r.sell_instant_buy)+'</span></div>'+
+        '<div class="apart"><span>Sells for (instant-buy)</span><span class="aright"><span class="num">'+gp(r.sell_instant_buy)+'</span>'+
+          '<button class="aoffer sell" data-asm-offer="'+esc(r.product)+'" data-asm-qty="1" data-asm-side="sell" title="Put a sell offer for '+esc(r.product)+' in one of your empty slots">＋ Offer</button></span></div>'+
         '<div class="apart"><span>GE tax</span><span class="num loss">−'+gp(Math.floor(r.sell_instant_buy*2/100))+'</span></div>'+
         '<div class="apart tot"><span>Margin</span><span class="num '+(r.margin>=0?"profit":"loss")+'">'+sg(r.margin)+'</span></div>'+
         (r.source?'<div class="faint" style="margin-top:6px;font-size:12px"><a href="'+esc(r.source)+'" target="_blank" rel="noopener">Recipe on the Wiki ↗</a></div>':'')+
@@ -652,6 +699,16 @@
         '<div class="atags">'+tags+'<span class="faint achev">'+(open?"▲":"▼")+'</span></div>'+parts+
       '</div>';
     }).join("");
+    // ＋ Offer on a part (buy, recipe quantity) or the finished item (sell):
+    // the add-offer panel opens on that item with a picker of empty slots.
+    $("#asm-list").querySelectorAll("[data-asm-offer]").forEach(function(b){
+      b.onclick = function(e){
+        e.stopPropagation();
+        var go = function(){ openAddOffer(null, null, { item: b.getAttribute("data-asm-offer"),
+          qty: Number(b.getAttribute("data-asm-qty"))||1, side: b.getAttribute("data-asm-side") }); };
+        if(window._lastSlotsPayload) go(); else loadSlots().then(go);
+      };
+    });
     $("#asm-list").querySelectorAll("[data-asm]").forEach(function(c){
       c.querySelector(".atop").onclick = c.querySelector(".atags").onclick = function(){
         var id = c.getAttribute("data-asm"); ASM.open[id] = !ASM.open[id]; renderAssembly();
@@ -671,7 +728,7 @@
   // Tabs: the active trading desk, the stats/performance view, and the
   // member's own reports (delete mistakes).
   (function(){
-    var TABS = ["trade", "stats", "reports", "assembly"];
+    var TABS = ["trade", "assembly", "stats", "reports"];
     function show(which){
       if(TABS.indexOf(which) < 0) which = "trade";
       TABS.forEach(function(t){
@@ -764,22 +821,21 @@
       "<b>"+(p.positions?p.positions.length:0)+"</b> open position"+((p.positions&&p.positions.length===1)?"":"s");
   }
 
+  // Accounts live in the slot tabs now (cash, rename, reset, add) — this just
+  // keeps the list and redraws the slots with it.
   function renderAccounts(list){
-    var el = $("#accounts");
-    if(!list.length){ el.innerHTML = '<div class="faint">No accounts yet — add one below to start tracking GE slots.</div>'; return; }
-    el.innerHTML = '<table>'+list.map(function(a){
-      return '<tr><td><b>'+esc(a.name)+'</b></td>'+
-        '<td class="num">'+gp(a.cash)+' gp</td>'+
-        '<td style="text-align:right">'+
-          '<input data-cash-for="'+a.id+'" placeholder="set cash" style="width:110px">'+
-          '<button class="btn-ghost" data-save-cash="'+a.id+'" style="padding:5px 9px;font-size:12px;margin-left:6px">Save</button>'+
-          '<button class="btn-x" data-reset="'+a.id+'" style="margin-left:6px">Reset slots</button>'+
-        '</td></tr>';
-    }).join("")+'</table>';
+    window._accounts = list || [];
+    if(window._lastSlotsPayload) renderSlots(window._lastSlotsPayload);
+  }
+  function reloadAccounts(){
+    api("/api/accounts").then(function(a){ renderAccounts(a.accounts||[]); });
+    api("/api/portfolio").then(renderPortfolio).catch(function(){});
+  }
+  function bindAccountBar(el){
     el.querySelectorAll("[data-save-cash]").forEach(function(b){
       b.onclick = function(){
         var id = b.getAttribute("data-save-cash");
-        var v = $('[data-cash-for="'+id+'"]').value.trim(); if(!v) return;
+        var v = el.querySelector('[data-cash-for="'+id+'"]').value.trim(); if(!v) return;
         var cashV = parseGp(v);
         if(isNaN(cashV)){ setStatus($("#a-status"),"Couldn't read \""+v+"\" — use e.g. 500m or 2.1b.","err"); return; }
         api("/api/accounts",{method:"PATCH",body:{id:Number(id),cash:cashV}})
@@ -787,28 +843,38 @@
           .catch(function(e){ setStatus($("#a-status"), e.message, "err"); });
       };
     });
+    el.querySelectorAll("[data-rename]").forEach(function(b){
+      b.onclick = function(){
+        var name = prompt("New name for this account:", b.getAttribute("data-name")||"");
+        if(!name || !name.trim()) return;
+        api("/api/accounts",{method:"PATCH",body:{id:Number(b.getAttribute("data-rename")),name:name.trim()}})
+          .then(function(){ setStatus($("#a-status"),"Account renamed.","ok"); reloadAccounts(); loadSlots(); })
+          .catch(function(e){ setStatus($("#a-status"), e.message, "err"); });
+      };
+    });
     el.querySelectorAll("[data-reset]").forEach(function(b){
       b.onclick = function(){
         if(!confirm("Clear all GE slots on this account?")) return;
         api("/api/accounts/reset",{method:"POST",body:{id:Number(b.getAttribute("data-reset"))}})
-          .then(function(){ setStatus($("#a-status"),"Slots cleared.","ok"); loadSlots(); })
+          .then(function(){ setStatus($("#a-status"),"Slots cleared.","ok"); loadSlots(); reloadAccounts(); })
           .catch(function(e){ setStatus($("#a-status"), e.message, "err"); });
       };
     });
+    var add = el.querySelector("#a-add");
+    if(add) add.onclick = function(){
+      var name = el.querySelector("#a-name").value.trim(); if(!name) return;
+      var cash = el.querySelector("#a-cash").value.trim();
+      var cashV = cash ? parseGp(cash) : 0;
+      if(isNaN(cashV)){ setStatus($("#a-status"),"Couldn't read \""+cash+"\" — use e.g. 500m or 2.1b.","err"); return; }
+      api("/api/accounts",{method:"POST",body:{name:name, cash:cashV}})
+        .then(function(r){
+          setStatus($("#a-status"),"Account added.","ok");
+          if(r && r.id!=null){ window._slotAcct = String(r.id); try { localStorage.setItem("zf_slot_acct", window._slotAcct); } catch(e){} }
+          reloadAccounts(); loadSlots();
+        })
+        .catch(function(e){ setStatus($("#a-status"), e.message, "err"); });
+    };
   }
-  function reloadAccounts(){
-    api("/api/accounts").then(function(a){ renderAccounts(a.accounts||[]); });
-    api("/api/portfolio").then(renderPortfolio).catch(function(){});
-  }
-  $("#a-add").onclick = function(){
-    var name = $("#a-name").value.trim(); if(!name) return;
-    var cash = $("#a-cash").value.trim();
-    var cashV = cash ? parseGp(cash) : 0;
-    if(isNaN(cashV)){ setStatus($("#a-status"),"Couldn't read \""+cash+"\" — use e.g. 500m or 2.1b.","err"); return; }
-    api("/api/accounts",{method:"POST",body:{name:name, cash:cashV}})
-      .then(function(){ $("#a-name").value=""; $("#a-cash").value=""; setStatus($("#a-status"),"Account added.","ok"); reloadAccounts(); })
-      .catch(function(e){ setStatus($("#a-status"), e.message, "err"); });
-  };
 
   function tradeList(rows){
     if(!rows || !rows.length) return '<div class="num faint" style="font-size:12px">collecting…</div>';
@@ -1310,7 +1376,6 @@
     window._lastSlotsPayload = s;  // breakpoint re-renders reuse it
     var el = $("#slots");
     var all = s.slots||[];
-    if(!all.length){ el.innerHTML = '<div class="faint">Add an account below to start tracking your GE slots.</div>'; return; }
     // One card per occupied slot: offer, live prices, break-even, profit at your
     // price, live margin, and whether you're still the best offer or got cut.
     function sgn(n){ return (n>=0?"+":"−")+gpApprox(Math.abs(n)); }
@@ -1383,27 +1448,47 @@
       if(!g){ g = { account:r.account, name:r.name, cards:[], attn:0, filled:0 }; groups.push(g); }
       g.cards.push(r.html); if(r.attn) g.attn++; if(r.filled) g.filled++;
     });
-    if(groups.length===1){
-      el.innerHTML = '<div class="scards">'+groups[0].cards.join("")+'</div>';
+    // A tab per account plus "＋ Account". Under the tabs, the selected
+    // account's cash (edit), rename and reset — the old Accounts card.
+    var byId = {}; (window._accounts||[]).forEach(function(a){ byId[String(a.id)] = a; });
+    var saved = window._slotAcct;
+    if(saved==null){ try { saved = localStorage.getItem("zf_slot_acct"); } catch(e){} }
+    var adding = saved==="+new" || !groups.length;
+    var cur = adding ? null : (groups.filter(function(g){ return g.account===saved; })[0] || groups[0]);
+    var tabs = '<div class="stabs" role="tablist">'+groups.map(function(g){
+        var on = g===cur;
+        return '<button class="stab'+(on?" on":"")+'" role="tab" aria-selected="'+on+'" data-acct="'+esc(g.account)+'">'+
+          esc(g.name||"Account")+' <span class="scount">'+g.filled+'/8</span>'+
+          (g.attn?'<span class="sdot" title="'+g.attn+' slot'+(g.attn===1?'':'s')+' need a look"></span>':'')+'</button>';
+      }).join("")+
+      '<button class="stab sadd'+(adding?" on":"")+'" role="tab" aria-selected="'+adding+'" data-acct="+new">＋ Account</button></div>';
+    var body;
+    if(adding){
+      body = '<div class="sbar sbar-add">'+
+        (groups.length ? '' : '<div class="faint" style="width:100%">Add your first account to start tracking its 8 GE slots.</div>')+
+        '<input id="a-name" placeholder="account name" autocomplete="off">'+
+        '<input id="a-cash" placeholder="starting cash (e.g. 5b)" autocomplete="off">'+
+        '<button class="btn" id="a-add">Add account</button></div>';
     } else {
-      var saved = window._slotAcct;
-      if(saved==null){ try { saved = localStorage.getItem("zf_slot_acct"); } catch(e){} }
-      var cur = groups.filter(function(g){ return g.account===saved; })[0] || groups[0];
-      el.innerHTML = '<div class="stabs" role="tablist">'+groups.map(function(g){
-          var on = g===cur;
-          return '<button class="stab'+(on?" on":"")+'" role="tab" aria-selected="'+on+'" data-acct="'+esc(g.account)+'">'+
-            esc(g.name||"Account")+' <span class="scount">'+g.filled+'/8</span>'+
-            (g.attn?'<span class="sdot" title="'+g.attn+' slot'+(g.attn===1?'':'s')+' need a look"></span>':'')+'</button>';
-        }).join("")+'</div>'+
+      var a = byId[cur.account] || {};
+      body = '<div class="sbar">'+
+          '<span class="scash">Cash <b class="num">'+(a.cash!=null?gp(a.cash)+' gp':'—')+'</b></span>'+
+          '<span class="sbar-edit"><input data-cash-for="'+esc(cur.account)+'" placeholder="set cash (e.g. 5b)" autocomplete="off">'+
+            '<button class="btn-ghost" data-save-cash="'+esc(cur.account)+'">Save</button></span>'+
+          '<span class="sbar-more"><button class="btn-ghost" data-rename="'+esc(cur.account)+'" data-name="'+esc(cur.name||"")+'">Rename</button>'+
+            '<button class="btn-x" data-reset="'+esc(cur.account)+'">Reset slots</button></span>'+
+        '</div>'+
         '<div class="scards">'+cur.cards.join("")+'</div>';
-      el.querySelectorAll("[data-acct]").forEach(function(b){
-        b.onclick = function(){
-          window._slotAcct = b.getAttribute("data-acct");
-          try { localStorage.setItem("zf_slot_acct", window._slotAcct); } catch(e){}
-          renderSlots(window._lastSlotsPayload);
-        };
-      });
     }
+    el.innerHTML = tabs + body;
+    el.querySelectorAll("[data-acct]").forEach(function(b){
+      b.onclick = function(){
+        window._slotAcct = b.getAttribute("data-acct");
+        try { localStorage.setItem("zf_slot_acct", window._slotAcct); } catch(e){}
+        renderSlots(window._lastSlotsPayload);
+      };
+    });
+    bindAccountBar(el);
     // Live count-up of each offer's age; one shared ticker, reset on every render.
     function tickAges(){
       el.querySelectorAll(".age[data-age]").forEach(function(sp){
