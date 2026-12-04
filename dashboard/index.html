@@ -330,7 +330,7 @@
 
   <div class="card">
     <div class="sec-title">🔨 Assembly margins</div>
-    <div class="faint" style="font-size:12px;margin:-4px 0 10px">Buy the parts, assemble, sell the result, after the 2% GE tax. Tier 90+ weapons and armour whose parts are all on the GE. Margin = parts bought at instant-sell, product sold at instant-buy. <b class="profit">💰 Instant arb</b> means buying the parts and selling the result instantly still profits.</div>
+    <div class="faint" style="font-size:12px;margin:-4px 0 10px">Buy the parts, assemble, sell the result, after the 2% GE tax. Tier 90+ weapons and armour whose parts are all on the GE. Margin is at current prices: parts bought at instant-sell, the item sold at instant-buy.</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
       <span class="faint">Show</span>
       <button class="wchip on" data-akind="all">All</button><button class="wchip" data-akind="weapon">Weapons</button><button class="wchip" data-akind="armour">Armour</button>
@@ -473,7 +473,6 @@
     $("#asm-list").innerHTML = rows.map(function(r){
       var open = !!ASM.open[r.item_id];
       var tags = (r.margin>0 ? '<span class="atag good">Profitable</span>' : '<span class="atag bad">Loss</span>')+
-        (r.instant_arb ? '<span class="atag good">💰 Instant arb</span>' : '')+
         (r.market ? '<span class="atag mkt" title="Community market this item trades in">'+esc((r.market_emoji||"")+" "+r.market)+'</span>' : '')+
         (r.sets_per_day!=null ? '<span class="atag">'+gp(r.sets_per_day)+(r.sets_per_day===1?' set':' sets')+'/day</span>' : '');
       var parts = open ? '<div class="aparts">'+r.parts.map(function(p){
@@ -483,7 +482,6 @@
         '<div class="apart"><span>Sells for (instant-buy)</span><span class="num">'+gp(r.sell_instant_buy)+'</span></div>'+
         '<div class="apart"><span>GE tax</span><span class="num loss">−'+gp(Math.floor(r.sell_instant_buy*2/100))+'</span></div>'+
         '<div class="apart tot"><span>Margin</span><span class="num '+(r.margin>=0?"profit":"loss")+'">'+sg(r.margin)+'</span></div>'+
-        '<div class="apart"><span>Instant (buy parts now, sell now)</span><span class="num '+(r.instant_margin>=0?"profit":"loss")+'">'+sg(r.instant_margin)+'</span></div>'+
         (r.source?'<div class="faint" style="margin-top:6px;font-size:12px"><a href="'+esc(r.source)+'" target="_blank" rel="noopener">Recipe on the Wiki ↗</a></div>':'')+
         '</div>' : '';
       return '<div class="acard'+(open?" open":"")+'" data-asm="'+r.item_id+'">'+
