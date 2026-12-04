@@ -144,6 +144,16 @@
     .ao-panel{align-self:flex-end;max-height:88vh;border-radius:16px 16px 0 0}
     .ao-wrap{padding:0}
   }
+  /* Drops log */
+  .dr-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .dr-box{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .dr-box .num{font-size:18px;font-weight:700;color:var(--gold)}
+  .dr-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin:0 0 8px}
+  .dr-row .sicon{width:40px;height:40px}
+  .dr-main{flex:1;min-width:0} .dr-main b{font-size:15px}
+  .dr-val{text-align:right;white-space:nowrap} .dr-val b{font-size:16px;color:var(--profit)}
+  .atag.pvm{border-color:rgba(242,114,111,.45);color:var(--loss)} .atag.clue{border-color:rgba(180,145,255,.5);color:var(--amethyst)}
+  @media (max-width:700px){ .dr-totals{grid-template-columns:1fr 1fr} .dr-row .sicon{width:34px;height:34px} }
   .muted{color:var(--muted);} .faint{color:var(--faint);font-size:13px;}
   .num{font-family:var(--mono);font-variant-numeric:tabular-nums;}
   .profit{color:var(--profit);} .loss{color:var(--loss);}
@@ -249,6 +259,7 @@
     <button class="tab active" id="tab-btn-trade" role="tab" aria-selected="true">🎰 Trading desk</button>
     <button class="tab" id="tab-btn-assembly" role="tab" aria-selected="false">🔨 Assembly</button>
     <button class="tab" id="tab-btn-stats" role="tab" aria-selected="false">📈 Performance</button>
+    <button class="tab" id="tab-btn-drops" role="tab" aria-selected="false">🎁 Drops</button>
     <button class="tab" id="tab-btn-reports" role="tab" aria-selected="false">🗑️ My reports</button>
   </div>
 
@@ -378,6 +389,23 @@
   </div>
 
   </div><!-- /#tab-assembly -->
+
+  <div id="tab-drops" class="hidden">
+
+  <div class="card">
+    <div class="sec-title">🎁 Drops log</div>
+    <div class="faint" style="font-size:12px;margin:-4px 0 10px">Every PvM and clue drop you've logged, newest first. Log one in Discord with a note, e.g. <code>NIS 1 Zuk sword 2.1b pvm drop</code> or <code>NIS 3 Sirenic scale 5m clue drop</code>.</div>
+    <div id="dr-totals" class="dr-totals"></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+      <span class="faint">Show</span>
+      <button class="wchip on" data-dcat="">All</button><button class="wchip" data-dcat="PvM">⚔️ PvM</button><button class="wchip" data-dcat="Clue">📜 Clue</button>
+    </div>
+    <div id="dr-head" class="faint" style="margin-top:10px">Loading…</div>
+    <div id="dr-list" style="margin-top:8px"></div>
+    <div style="text-align:center;margin-top:6px"><button class="btn btn-ghost hidden" id="dr-more">Load more</button></div>
+  </div>
+
+  </div><!-- /#tab-drops -->
 <div id="ao" class="ao-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="ao-title">
   <div class="ao-panel">
     <div class="ao-top"><b id="ao-title">Add an offer</b><button class="btn-x" id="ao-close" aria-label="Close">✕</button></div>
@@ -637,6 +665,50 @@
     clearTimeout(flash._t); flash._t = setTimeout(function(){ t.classList.remove("on"); }, 3200);
   }
 
+  // ---- Drops log: the member's own PvM / clue drops, with item pictures ----
+  var DR = { cat: "", page: 0, rows: [], total: 0, loaded: false };
+  function loadDrops(reset){
+    if(reset){ DR.page = 0; DR.rows = []; $("#dr-head").textContent = "Loading…"; }
+    return api("/api/drops?page="+DR.page+(DR.cat?"&category="+encodeURIComponent(DR.cat):"")).then(function(d){
+      DR.loaded = true; DR.total = d.total||0;
+      DR.rows = DR.rows.concat(d.drops||[]);
+      renderDropTotals(d.totals||{});
+      renderDrops();
+    }).catch(function(e){ $("#dr-head").textContent = e.message; });
+  }
+  function renderDropTotals(t){
+    function box(label, n){ return '<div class="dr-box"><div class="ao-lab">'+label+'</div><div class="num">'+gpApprox(n||0)+'</div></div>'; }
+    $("#dr-totals").innerHTML = box("All-time", t.all)+box("This month", t.month)+box("⚔️ PvM", t.pvm)+box("📜 Clue", t.clue);
+  }
+  function renderDrops(){
+    var label = DR.cat==="PvM" ? "PvM drop" : DR.cat==="Clue" ? "clue drop" : "drop";
+    if(!DR.rows.length){
+      $("#dr-head").textContent = "No "+label+"s logged yet.";
+      $("#dr-list").innerHTML = ""; $("#dr-more").classList.add("hidden"); return;
+    }
+    $("#dr-head").innerHTML = '<b>'+gp(DR.total)+'</b> '+label+(DR.total===1?"":"s")+' logged';
+    function when(at){
+      var d = new Date(String(at||"").replace(" ","T")+((String(at||"").indexOf("Z")<0&&String(at||"").indexOf("+")<0)?"Z":""));
+      return isNaN(d) ? "" : d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+" · "+d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    }
+    $("#dr-list").innerHTML = DR.rows.map(function(r){
+      // Show only the free text of the note — the "pvm drop" tag is the badge.
+      var note = String(r.notes||"").replace(/\b(pvm|clue)[\s-]*drop\b/ig,"").replace(/^[\s,;:-]+|[\s,;:-]+$/g,"");
+      return '<div class="dr-row">'+itemIcon(r.item_id, r.item)+
+        '<div class="dr-main"><div><b>'+esc(r.item)+'</b> <span class="atag '+(r.category==="Clue"?"clue":"pvm")+'">'+(r.category==="Clue"?"📜 Clue":"⚔️ PvM")+'</span></div>'+
+          '<div class="faint">'+esc(when(r.at))+(note?' · '+esc(note):'')+'</div></div>'+
+        '<div class="dr-val"><div class="num"><b>'+gpApprox(r.value)+'</b></div>'+
+          (r.quantity>1?'<div class="faint num">'+gp(r.quantity)+' × '+gpApprox(r.value_each)+'</div>':'')+'</div>'+
+      '</div>';
+    }).join("");
+    $("#dr-more").classList.toggle("hidden", DR.rows.length >= DR.total);
+  }
+  document.querySelectorAll("[data-dcat]").forEach(function(b){ b.onclick = function(){
+    DR.cat = b.getAttribute("data-dcat");
+    document.querySelectorAll("[data-dcat]").forEach(function(x){ x.classList.toggle("on", x===b); });
+    loadDrops(true); }; });
+  $("#dr-more").onclick = function(){ DR.page++; loadDrops(false); };
+
   // ---- Assembly margins: buy the parts, assemble, sell after tax ----
   var ASM = { kind: "all", vol: 0, rows: null, open: {} };
   function loadAssembly(){
@@ -705,7 +777,7 @@
   // Tabs: the active trading desk, the stats/performance view, and the
   // member's own reports (delete mistakes).
   (function(){
-    var TABS = ["trade", "assembly", "stats", "reports"];
+    var TABS = ["trade", "assembly", "stats", "drops", "reports"];
     function show(which){
       if(TABS.indexOf(which) < 0) which = "trade";
       TABS.forEach(function(t){
@@ -717,6 +789,7 @@
       try { localStorage.setItem("zf_tab", which); } catch(e){}
       // Price the recipes the first time the tab opens (it's a bulk fetch).
       if(which === "assembly" && !ASM.rows && token()) loadAssembly();
+      if(which === "drops" && !DR.loaded && token()) loadDrops(true);
     }
     TABS.forEach(function(t){ $("#tab-btn-"+t).onclick = function(){ show(t); }; });
     var saved = "trade"; try { saved = localStorage.getItem("zf_tab") || "trade"; } catch(e){}
