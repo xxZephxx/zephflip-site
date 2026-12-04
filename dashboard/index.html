@@ -35,6 +35,42 @@
   .mrow .mlab{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 3px}
   .tier{font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;
     background:var(--panel2);color:var(--gold);text-transform:capitalize;}
+  /* GE slot cards */
+  .scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .scard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2);display:flex;flex-direction:column;gap:5px;min-width:0}
+  .scard.bad{border-color:rgba(242,114,111,.65);box-shadow:inset 0 0 0 1px rgba(242,114,111,.18)}
+  .scard.good{border-color:rgba(99,215,155,.6)}
+  .shead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .snum{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;border:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--ink)}
+  .sside{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-left:4px}
+  .sside.selling{color:var(--loss)} .sside.buying{color:var(--gold)} .sside.bought{color:var(--amethyst)}
+  .sbadge{font-size:11px;padding:3px 9px;border-radius:8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .sbadge.bad{background:rgba(242,114,111,.85);border-color:transparent;color:#fff}
+  .sbadge.good{background:rgba(99,215,155,.16);border-color:rgba(99,215,155,.45);color:var(--profit)}
+  .sname{display:flex;align-items:center;gap:8px;font-size:15px;margin-top:2px;min-width:0}
+  .sname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sicon{width:28px;height:28px;object-fit:contain;flex:none}
+  .sprice{font-size:17px}
+  .slive{font-size:13px} .slive span:first-child{color:var(--gold)} .slive span:last-child{color:var(--loss);margin-left:6px}
+  .slines{font-size:13px;line-height:1.45}
+  .stags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;color:var(--faint)}
+  .sact{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+  .sact .btn-ghost{padding:5px 10px;font-size:13px;margin-right:6px}
+  .sdone{flex:1;max-width:150px;background:transparent;border:1px solid var(--gold);color:var(--ink);border-radius:9px;padding:6px 10px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;font-size:12px;cursor:pointer}
+  .sdone:hover{background:rgba(230,197,131,.12)}
+  /* Assembly cards */
+  .acard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;background:var(--panel2)}
+  .acard.open{border-color:var(--gold)}
+  .atop{display:flex;align-items:center;gap:10px;cursor:pointer}
+  .aname{flex:1;min-width:0} .aname b{font-size:16px}
+  .amargin{font-size:18px;font-weight:700;white-space:nowrap}
+  .atags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;cursor:pointer}
+  .atag{font-size:12px;padding:2px 8px;border-radius:7px;border:1px solid var(--line);color:var(--muted)}
+  .atag.good{border-color:rgba(99,215,155,.5);color:var(--profit)} .atag.bad{border-color:rgba(242,114,111,.5);color:var(--loss)}
+  .achev{margin-left:auto}
+  .aparts{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
+  .apart{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+  .apart.tot{border-top:1px dashed var(--line);margin-top:4px;padding-top:6px;font-weight:700}
   .muted{color:var(--muted);} .faint{color:var(--faint);font-size:13px;}
   .num{font-family:var(--mono);font-variant-numeric:tabular-nums;}
   .profit{color:var(--profit);} .loss{color:var(--loss);}
@@ -140,6 +176,7 @@
     <button class="tab active" id="tab-btn-trade" role="tab" aria-selected="true">🎰 Trading desk</button>
     <button class="tab" id="tab-btn-stats" role="tab" aria-selected="false">📈 Performance</button>
     <button class="tab" id="tab-btn-reports" role="tab" aria-selected="false">🗑️ My reports</button>
+    <button class="tab" id="tab-btn-assembly" role="tab" aria-selected="false">🔨 Assembly</button>
   </div>
 
   <div id="tab-trade">
@@ -281,6 +318,25 @@
   </div>
 
   </div><!-- /#tab-reports -->
+
+  <div id="tab-assembly" class="hidden">
+
+  <div class="card">
+    <div class="sec-title">🔨 Assembly margins</div>
+    <div class="faint" style="font-size:12px;margin:-4px 0 10px">Buy the parts, assemble, sell the result, after the 2% GE tax. Tier 90+ weapons and armour whose parts are all on the GE. Margin = parts bought at instant-sell, product sold at instant-buy. <b class="profit">⚡ Instant arb</b> means buying the parts and selling the result instantly still profits.</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+      <span class="faint">Show</span>
+      <button class="wchip on" data-akind="all">All</button><button class="wchip" data-akind="weapon">Weapons</button><button class="wchip" data-akind="armour">Armour</button>
+      <span class="faint" style="margin-left:8px">Parts volume</span>
+      <button class="wchip on" data-avol="0">Any</button><button class="wchip" data-avol="1">1+</button><button class="wchip" data-avol="5">5+</button><button class="wchip" data-avol="20">20+</button>
+      <span class="faint">sets/day</span>
+      <button class="btn btn-ghost" id="asm-refresh" style="margin-left:auto">↻ Refresh</button>
+    </div>
+    <div class="faint" id="asm-head" style="margin-top:10px">Loading…</div>
+    <div id="asm-list" style="margin-top:8px"></div>
+  </div>
+
+  </div><!-- /#tab-assembly -->
 </div>
 
 <script>
@@ -377,10 +433,64 @@
     });
   };
 
+  // ---- Assembly margins: buy the parts, assemble, sell after tax ----
+  var ASM = { kind: "all", vol: 0, rows: null, open: {} };
+  function loadAssembly(){
+    $("#asm-head").textContent = "Pricing every recipe…";
+    return api("/api/assembly").then(function(p){ ASM.rows = p.recipes||[]; ASM.meta = p; renderAssembly(); })
+      .catch(function(e){ $("#asm-head").textContent = e.message; });
+  }
+  function renderAssembly(){
+    if(!ASM.rows) return;
+    function sg(n){ return (n>=0?"+":"−")+gpApprox(Math.abs(n)); }
+    var rows = ASM.rows.filter(function(r){
+      return (ASM.kind==="all" || r.kind===ASM.kind) && (!ASM.vol || (r.sets_per_day||0) >= ASM.vol);
+    });
+    var good = rows.filter(function(r){ return r.margin>0; }).length;
+    $("#asm-head").innerHTML = '<b>'+good+'</b> of '+rows.length+' recipes profitable right now · priced just now · 24h volume';
+    if(!rows.length){ $("#asm-list").innerHTML = '<div class="faint">No recipes match those filters.</div>'; return; }
+    $("#asm-list").innerHTML = rows.map(function(r){
+      var open = !!ASM.open[r.item_id];
+      var tags = (r.margin>0 ? '<span class="atag good">Profitable</span>' : '<span class="atag bad">Loss</span>')+
+        (r.instant_arb ? '<span class="atag good">⚡ Instant arb</span>' : '')+
+        (r.sets_per_day!=null ? '<span class="atag">'+gp(r.sets_per_day)+(r.sets_per_day===1?' set':' sets')+'/day</span>' : '');
+      var parts = open ? '<div class="aparts">'+r.parts.map(function(p){
+          return '<div class="apart"><span>'+(p.qty>1?gp(p.qty)+' × ':'')+esc(p.name)+'</span><span class="num">'+gp(p.instant_sell*p.qty)+'</span></div>';
+        }).join("")+
+        '<div class="apart tot"><span>Parts cost</span><span class="num">'+gp(r.parts_cost)+'</span></div>'+
+        '<div class="apart"><span>Sells for (instant-buy)</span><span class="num">'+gp(r.sell_instant_buy)+'</span></div>'+
+        '<div class="apart"><span>GE tax</span><span class="num loss">−'+gp(Math.floor(r.sell_instant_buy*2/100))+'</span></div>'+
+        '<div class="apart tot"><span>Margin</span><span class="num '+(r.margin>=0?"profit":"loss")+'">'+sg(r.margin)+'</span></div>'+
+        '<div class="apart"><span>Instant (buy parts now, sell now)</span><span class="num '+(r.instant_margin>=0?"profit":"loss")+'">'+sg(r.instant_margin)+'</span></div>'+
+        (r.source?'<div class="faint" style="margin-top:6px;font-size:12px"><a href="'+esc(r.source)+'" target="_blank" rel="noopener">Recipe on the Wiki ↗</a></div>':'')+
+        '</div>' : '';
+      return '<div class="acard'+(open?" open":"")+'" data-asm="'+r.item_id+'">'+
+        '<div class="atop"><img class="sicon" alt="" loading="lazy" src="https://secure.runescape.com/m=itemdb_rs/obj_sprite.gif?id='+r.item_id+'" onerror="this.style.display=\'none\'">'+
+          '<div class="aname"><b>'+esc(r.product)+'</b><div class="faint">T'+r.tier+' · '+r.level+' '+esc(r.skill)+'</div></div>'+
+          '<div class="amargin num '+(r.margin>=0?"profit":"loss")+'">'+sg(r.margin)+(r.margin_pct!=null?' <span class="faint">'+Math.abs(r.margin_pct).toFixed(1)+'%</span>':'')+'</div></div>'+
+        '<div class="atags">'+tags+'<span class="faint achev">'+(open?"▲":"▼")+'</span></div>'+parts+
+      '</div>';
+    }).join("");
+    $("#asm-list").querySelectorAll("[data-asm]").forEach(function(c){
+      c.querySelector(".atop").onclick = c.querySelector(".atags").onclick = function(){
+        var id = c.getAttribute("data-asm"); ASM.open[id] = !ASM.open[id]; renderAssembly();
+      };
+    });
+  }
+  document.querySelectorAll("[data-akind]").forEach(function(b){ b.onclick = function(){
+    ASM.kind = b.getAttribute("data-akind");
+    document.querySelectorAll("[data-akind]").forEach(function(x){ x.classList.toggle("on", x===b); });
+    renderAssembly(); }; });
+  document.querySelectorAll("[data-avol]").forEach(function(b){ b.onclick = function(){
+    ASM.vol = Number(b.getAttribute("data-avol"));
+    document.querySelectorAll("[data-avol]").forEach(function(x){ x.classList.toggle("on", x===b); });
+    renderAssembly(); }; });
+  $("#asm-refresh").onclick = loadAssembly;
+
   // Tabs: the active trading desk, the stats/performance view, and the
   // member's own reports (delete mistakes).
   (function(){
-    var TABS = ["trade", "stats", "reports"];
+    var TABS = ["trade", "stats", "reports", "assembly"];
     function show(which){
       if(TABS.indexOf(which) < 0) which = "trade";
       TABS.forEach(function(t){
@@ -390,6 +500,8 @@
         $("#tab-btn-"+t).setAttribute("aria-selected", on);
       });
       try { localStorage.setItem("zf_tab", which); } catch(e){}
+      // Price the recipes the first time the tab opens (it's a bulk fetch).
+      if(which === "assembly" && !ASM.rows && token()) loadAssembly();
     }
     TABS.forEach(function(t){ $("#tab-btn-"+t).onclick = function(){ show(t); }; });
     var saved = "trade"; try { saved = localStorage.getItem("zf_tab") || "trade"; } catch(e){}
@@ -1016,56 +1128,59 @@
   function renderSlots(s){
     window._lastSlotsPayload = s;  // breakpoint re-renders reuse it
     var el = $("#slots");
-    var mobile = isMobile();
     var filled = (s.slots||[]).filter(function(x){ return x.item; });
     if(!filled.length){ el.innerHTML = '<div class="faint">No occupied slots. Report a buy/sell offer below with a slot number.</div>'; return; }
+    // One card per occupied slot: offer, live prices, break-even, profit at your
+    // price, live margin, and whether you're still the best offer or got cut.
+    function sgn(n){ return (n>=0?"+":"−")+gpApprox(Math.abs(n)); }
+    function pct(n){ return (n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%"; }
+    function cls(n){ return n>=0?"profit":"loss"; }
     var rows = filled.map(function(x){
-      var stage = { buying:"🟡 Buying", bought:"🔵 Bought", selling:"🟣 Selling" }[x.stage] || x.stage;
-      var badge = x.likely_filled ? ' <span class="pill" style="background:rgba(88,196,132,.16);color:#69d391;border:1px solid rgba(88,196,132,.4)">✓ likely '+(x.stage==="selling"?"sold":"bought")+'</span>' : '';
-      // Personal/drop-noted lot: the slot is tracked normally, but the trade
-      // stays off the profit ledger and closes outright once collected.
-      if(x.personal){ badge += ' <span class="pill" title="Off the profit ledger — closes when collected" style="background:rgba(150,150,170,.14);color:#a9a9c2;border:1px solid rgba(150,150,170,.35)">personal</span>'; }
-      // The CURRENT offer's size (server-computed vs the re-arm baseline) —
-      // a slot that sold 1 of 2 then re-listed the last one reads ×1, not ×2.
+      var c = x.card || {};
+      var side = { buying:"Buy", bought:"Held", selling:"Sell" }[x.stage] || x.stage;
       var shown = (x.stage==="buying"||x.stage==="selling")
         ? (x.offer_quantity!=null ? x.offer_quantity : x.quantity) : x.quantity;
-      var qty = shown ? ' <span class="faint">×'+gp(shown)+'</span>' : '';
-      // Confirmed partial-fill progress from reported NIB/NIS lots — so a buy
-      // offer for 2 that you've bought 1 of shows "1/2 bought", not a bare ×2.
-      function progPill(done, total, word){
-        return ' <span class="pill" style="background:rgba(88,196,132,.16);color:#69d391;border:1px solid rgba(88,196,132,.4)">'+gp(done)+'/'+gp(total)+' '+word+'</span>';
+      shown = shown || 1;
+      // Status badge: likely filled beats everything; then undercut/outbid; then best offer.
+      var badge = "", tone = "";
+      if(x.likely_filled || c.position==="filled"){
+        badge = '<span class="sbadge good">✓ Likely '+(x.stage==="selling"?"sold":"bought")+'</span>'; tone = "good";
+      } else if(c.position==="undercut" || c.position==="outbid"){
+        badge = '<span class="sbadge bad" title="'+(c.position==="undercut"?"Someone sold below your price since you listed":"Someone bought above your price since you bid")+'">'+(c.position==="undercut"?"Undercut":"Outbid")+' · '+gpApprox(c.position_price)+'</span>'; tone = "bad";
+      } else if(c.position==="best"){
+        badge = '<span class="sbadge">Best offer</span>';
       }
-      var prog = '';
-      if(x.stage==="buying" && x.bought>0){ prog = progPill(x.bought, shown, "bought"); }
-      else if(x.stage==="selling" && x.sold>0){ prog = progPill(x.sold, shown, "sold"); }
-      var offer;
-      if(x.stage==="buying" && x.offer_price){ offer = 'Buy <b>'+gp(x.offer_price)+'</b>'+qty+prog; }
-      else if(x.stage==="selling" && x.offer_price){ offer = 'Sell <b>'+gp(x.offer_price)+'</b>'+qty+prog; }
-      else if(x.stage==="bought"){ offer = '<span class="faint">held'+qty+'</span>'; }
-      else { offer = '<span class="faint">—</span>'; }
-      var cost = x.cost ? gp(x.cost) : '<span class="faint" title="Report a Bought (NIB) for this item to set its cost">—</span>';
-      // Live "age at this price" — how long the current offer has rested.
+      var tags = "";
+      if(x.stage==="buying" && x.bought>0) tags += '<span class="pill">'+gp(x.bought)+'/'+gp(shown)+' bought</span> ';
+      if(x.stage==="selling" && x.sold>0) tags += '<span class="pill">'+gp(x.sold)+'/'+gp(shown)+' sold</span> ';
+      if(x.personal) tags += '<span class="pill" title="Off the profit ledger — closes when collected">personal</span> ';
+      var price = x.stage==="bought" ? (x.cost||0) : (x.offer_price||0);
+      var priceLine = (shown>1 ? gp(shown)+' × ' : '')+'<b>'+gp(price)+'</b>'+(x.stage==="bought"?' <span class="faint">cost</span>':'');
+      var live = (c.instant_buy!=null)
+        ? '<div class="slive num"><span title="Instant buy (what buyers are paying)">'+gpApprox(c.instant_buy)+'</span> <span title="Instant sell (what sellers are getting)">'+gpApprox(c.instant_sell)+'</span></div>' : '';
+      var lines = [];
+      if(c.break_even) lines.push('<div class="faint">Break-even sell '+gp(c.break_even)+(x.stage==="buying"&&c.break_even_pct!=null?' ('+pct(c.break_even_pct)+')':'')+'</div>');
+      if(c.profit_at_offer!=null) lines.push('<div class="'+cls(c.profit_at_offer)+'">'+sgn(c.profit_at_offer_total)+' after tax at your price</div>');
+      if(x.stage==="bought" && c.profit_now!=null) lines.push('<div class="'+cls(c.profit_now)+'">'+sgn(c.profit_now_total)+' if you sell instantly now</div>');
+      if(c.margin_now!=null) lines.push('<div class="'+cls(c.margin_now)+'"><b>Margin now '+sgn(c.margin_now)+' ('+pct(c.margin_now_pct)+')</b>'+(shown>1?' · '+sgn(c.margin_now_total)+' ×'+gp(shown):'')+'</div>');
       var age = (x.offer_at && (x.stage==="buying"||x.stage==="selling"))
-        ? '<span class="num age" data-age="'+esc(x.offer_at)+'" title="How long this offer has sat at this price"></span>'
-        : '<span class="faint">—</span>';
-      var fixBtn = '<button class="btn-ghost" data-refresh="'+x.flip_id+'" data-qty="'+(x.quantity||1)+'" title="One-click fix: closes a fully-sold listing, collects a finished buy, corrects the quantity, clears phantom progress" style="padding:5px 9px;font-size:12px;margin-right:6px">↻ Fix</button>';
-      var cancelBtn = '<button class="btn-x" data-cancel="'+x.flip_id+'">Cancel</button>';
-      if(mobile){
-        // Stacked card: everything visible, actions reachable — the table cut
-        // off Offer/Age/Fix/Cancel behind a horizontal scroll on phones.
-        return '<div class="mrow">'+
-          '<div class="mtop"><span><span class="faint num" title="'+esc(x.account)+'">#'+x.slot+'</span> <b title="'+esc(x.item)+'">'+esc(x.alias||x.item)+'</b></span><span>'+stage+'</span></div>'+
-          ((badge)?'<div class="mmid">'+badge.trim()+'</div>':'')+
-          '<div class="mmid">'+offer+(x.cost?' <span class="faint">· cost '+gp(x.cost)+'</span>':'')+'</div>'+
-          '<div class="mbot"><span class="faint" style="font-size:13px">'+age+'</span><span style="white-space:nowrap">'+fixBtn+cancelBtn+'</span></div>'+
-        '</div>';
-      }
-      // Slot number carries the account name on hover (slots 1-8 = account 1, 9-16 = 2, …).
-      return '<tr><td class="num" title="'+esc(x.account)+'">'+x.slot+'</td><td title="'+esc(x.item)+'"><b>'+esc(x.alias||x.item)+'</b></td><td>'+stage+badge+'</td><td class="num">'+offer+'</td><td class="num">'+cost+'</td><td class="num faint">'+age+'</td>'+
-        '<td style="text-align:right;white-space:nowrap">'+fixBtn+cancelBtn+'</td></tr>';
+        ? '<span class="num age" data-age="'+esc(x.offer_at)+'" title="How long this offer has sat at this price"></span>' : '';
+      var remaining = x.stage==="selling" ? shown-(x.sold||0) : x.stage==="buying" ? shown-(x.bought||0) : 0;
+      var doneBtn = (x.stage==="buying"||x.stage==="selling") && x.offer_price && remaining>0
+        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
+      var icon = x.item_id ? '<img class="sicon" alt="" loading="lazy" src="https://secure.runescape.com/m=itemdb_rs/obj_sprite.gif?id='+x.item_id+'" onerror="this.style.display=\'none\'">' : '';
+      return '<div class="scard '+tone+'">'+
+        '<div class="shead"><span><span class="snum" title="'+esc(x.account)+'">'+esc(String(x.slot))+'</span> <span class="sside '+esc(x.stage)+'">'+side+'</span></span>'+badge+'</div>'+
+        '<div class="sname">'+icon+'<b title="'+esc(x.item)+'">'+esc(x.alias||x.item)+'</b></div>'+
+        '<div class="sprice num">'+priceLine+'</div>'+live+
+        '<div class="slines">'+lines.join("")+'</div>'+
+        ((tags||age)?'<div class="stags">'+tags+age+'</div>':'')+
+        '<div class="sact">'+doneBtn+
+          '<span><button class="btn-ghost" data-refresh="'+x.flip_id+'" data-qty="'+(x.quantity||1)+'" title="One-click fix: closes a fully-sold listing, collects a finished buy, corrects the quantity, clears phantom progress">↻</button>'+
+          '<button class="btn-x" data-cancel="'+x.flip_id+'" title="Clear this slot">✕</button></span></div>'+
+      '</div>';
     }).join("");
-    el.innerHTML = mobile ? rows
-      : '<table><tr><th>Slot</th><th>Item</th><th>Stage</th><th>Offer</th><th>Cost</th><th title="How long the offer has rested at this price">Age</th><th></th></tr>'+rows+'</table>';
+    el.innerHTML = '<div class="scards">'+rows+'</div>';
     // Live count-up of each offer's age; one shared ticker, reset on every render.
     function tickAges(){
       el.querySelectorAll(".age[data-age]").forEach(function(sp){
@@ -1079,6 +1194,18 @@
     tickAges();
     clearInterval(window._ageTimer);
     window._ageTimer = setInterval(tickAges, 1000);
+    el.querySelectorAll("[data-done]").forEach(function(b){
+      b.onclick = function(){
+        var type = b.getAttribute("data-type"), qty = Number(b.getAttribute("data-qty"));
+        var body = { type:type, item:b.getAttribute("data-item"), price:Number(b.getAttribute("data-price")),
+          quantity:qty, slot:b.getAttribute("data-slot") };
+        if(!confirm("Report "+(type==="NIS"?"sold":"bought")+": "+gp(qty)+" × "+body.item+" at "+gp(body.price)+" (slot "+body.slot+")?")) return;
+        b.disabled = true;
+        api("/api/report",{method:"POST",body:body})
+          .then(function(j){ if(j.quarantined) alert("⚠️ "+(j.warning||"Held for review")); loadSlots(); reloadAccounts(); })
+          .catch(function(e){ b.disabled = false; alert(e.message); });
+      };
+    });
     el.querySelectorAll("[data-cancel]").forEach(function(b){
       b.onclick = function(){
         if(!confirm("Clear this slot? This only clears the slot display: reported buys stay in your profit ledger and cash is not refunded. If the BUY itself was wrong, void the report in Discord instead.")) return;
