@@ -49,7 +49,7 @@
   .sbadge.good{background:rgba(99,215,155,.16);border-color:rgba(99,215,155,.45);color:var(--profit)}
   .sname{display:flex;align-items:center;gap:8px;font-size:15px;margin-top:2px;min-width:0}
   .sname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sicon{width:28px;height:28px;object-fit:contain;flex:none}
+  .sicon{width:28px;height:28px;object-fit:contain;flex:none;image-rendering:pixelated}
   .sprice{font-size:17px}
   .slive{font-size:13px} .slive span:first-child{color:var(--gold)} .slive span:last-child{color:var(--loss);margin-left:6px}
   .slines{font-size:13px;line-height:1.45}
@@ -433,6 +433,20 @@
     });
   };
 
+  // Item picture: the Wiki's inventory image by name, then the GE's own
+  // sprite by id, then nothing (the card just shows the name).
+  function itemIcon(id, name){
+    if(!id && !name) return '';
+    var ge = id ? "https://secure.runescape.com/m=itemdb_rs/obj_sprite.gif?id="+id : "";
+    var first = name ? "https://runescape.wiki/images/"+encodeURIComponent(String(name).replace(/ /g,"_"))+".png" : ge;
+    return '<img class="sicon" alt="" loading="lazy" src="'+esc(first)+'"'+
+      (name && ge ? ' data-next="'+esc(ge)+'"' : '')+' onerror="iconFallback(this)">';
+  }
+  window.iconFallback = function(img){
+    var next = img.getAttribute("data-next");
+    if(next){ img.removeAttribute("data-next"); img.src = next; } else { img.style.display = "none"; }
+  };
+
   // ---- Assembly margins: buy the parts, assemble, sell after tax ----
   var ASM = { kind: "all", vol: 0, rows: null, open: {} };
   function loadAssembly(){
@@ -465,7 +479,7 @@
         (r.source?'<div class="faint" style="margin-top:6px;font-size:12px"><a href="'+esc(r.source)+'" target="_blank" rel="noopener">Recipe on the Wiki ↗</a></div>':'')+
         '</div>' : '';
       return '<div class="acard'+(open?" open":"")+'" data-asm="'+r.item_id+'">'+
-        '<div class="atop"><img class="sicon" alt="" loading="lazy" src="https://secure.runescape.com/m=itemdb_rs/obj_sprite.gif?id='+r.item_id+'" onerror="this.style.display=\'none\'">'+
+        '<div class="atop">'+itemIcon(r.item_id, r.product)+
           '<div class="aname"><b>'+esc(r.product)+'</b><div class="faint">T'+r.tier+' · '+r.level+' '+esc(r.skill)+'</div></div>'+
           '<div class="amargin num '+(r.margin>=0?"profit":"loss")+'">'+sg(r.margin)+(r.margin_pct!=null?' <span class="faint">'+Math.abs(r.margin_pct).toFixed(1)+'%</span>':'')+'</div></div>'+
         '<div class="atags">'+tags+'<span class="faint achev">'+(open?"▲":"▼")+'</span></div>'+parts+
@@ -1168,7 +1182,7 @@
       var remaining = x.stage==="selling" ? shown-(x.sold||0) : x.stage==="buying" ? shown-(x.bought||0) : 0;
       var doneBtn = (x.stage==="buying"||x.stage==="selling") && x.offer_price && remaining>0
         ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
-      var icon = x.item_id ? '<img class="sicon" alt="" loading="lazy" src="https://secure.runescape.com/m=itemdb_rs/obj_sprite.gif?id='+x.item_id+'" onerror="this.style.display=\'none\'">' : '';
+      var icon = itemIcon(x.item_id, x.item);
       return '<div class="scard '+tone+'">'+
         '<div class="shead"><span><span class="snum" title="'+esc(x.account)+'">'+esc(String(x.slot))+'</span> <span class="sside '+esc(x.stage)+'">'+side+'</span></span>'+badge+'</div>'+
         '<div class="sname">'+icon+'<b title="'+esc(x.item)+'">'+esc(x.alias||x.item)+'</b></div>'+
