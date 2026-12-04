@@ -36,6 +36,7 @@
   .tier{font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;
     background:var(--panel2);color:var(--gold);text-transform:capitalize;}
   /* GE slot cards */
+  .sacct{margin:16px 0 8px;font-size:14px;letter-spacing:.02em} .sacct:first-child{margin-top:0}
   .scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
   .scard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2);display:flex;flex-direction:column;gap:5px;min-width:0}
   .scard.bad{border-color:rgba(242,114,111,.65);box-shadow:inset 0 0 0 1px rgba(242,114,111,.18)}
@@ -1150,6 +1151,9 @@
     function pct(n){ return (n>=0?"+":"−")+Math.abs(n).toFixed(2)+"%"; }
     function cls(n){ return n>=0?"profit":"loss"; }
     var rows = filled.map(function(x){
+      return { account: x.account_id!=null ? x.account_id : x.account, name: x.account, html: slotCard(x) };
+    });
+    function slotCard(x){
       var c = x.card || {};
       var side = { buying:"Buy", bought:"Held", selling:"Sell" }[x.stage] || x.stage;
       var shown = (x.stage==="buying"||x.stage==="selling")
@@ -1193,8 +1197,20 @@
           '<span><button class="btn-ghost" data-refresh="'+x.flip_id+'" data-qty="'+(x.quantity||1)+'" title="One-click fix: closes a fully-sold listing, collects a finished buy, corrects the quantity, clears phantom progress">↻</button>'+
           '<button class="btn-x" data-cancel="'+x.flip_id+'" title="Clear this slot">✕</button></span></div>'+
       '</div>';
-    }).join("");
-    el.innerHTML = '<div class="scards">'+rows+'</div>';
+    }
+    // One account: a single grid. Several: a heading per account so it's
+    // always clear which account a 2.3 or a 3.1 belongs to.
+    var groups = [];
+    rows.forEach(function(r){
+      var g = groups.length && groups[groups.length-1].account===r.account ? groups[groups.length-1] : null;
+      if(!g){ g = { account:r.account, name:r.name, cards:[] }; groups.push(g); }
+      g.cards.push(r.html);
+    });
+    el.innerHTML = groups.length===1 ? '<div class="scards">'+groups[0].cards.join("")+'</div>'
+      : groups.map(function(g){
+          return '<div class="sacct"><b>'+esc(g.name||"Account")+'</b> <span class="faint">· '+g.cards.length+' of 8 slots</span></div>'+
+            '<div class="scards">'+g.cards.join("")+'</div>';
+        }).join("");
     // Live count-up of each offer's age; one shared ticker, reset on every render.
     function tickAges(){
       el.querySelectorAll(".age[data-age]").forEach(function(sp){
