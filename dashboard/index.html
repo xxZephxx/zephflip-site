@@ -540,7 +540,10 @@
   function openAddOffer(slot, account, opts){
     opts = opts || {};
     AO.slot = slot; AO.item = null; AO.side = opts.side || "buy"; AO.qty = opts.qty || 1;
-    $("#ao-title").textContent = slot ? "Slot "+slot+(account?" · "+account:"")+" — add an offer" : "Add an offer to a slot";
+    AO.edit = opts.edit || null;  // {price, done, personal} when editing an offer
+    $("#ao-title").textContent = AO.edit
+      ? "Slot "+slot+(account?" · "+account:"")+" — edit "+(AO.side==="sell"?"sell":"buy")+" offer"
+      : slot ? "Slot "+slot+(account?" · "+account:"")+" — add an offer" : "Add an offer to a slot";
     $("#ao-q").value = ""; $("#ao-results").innerHTML = ""; $("#ao-item").innerHTML = "";
     $("#ao-q").classList.toggle("hidden", !!opts.item);
     setStatus($("#ao-status"), "");
@@ -602,13 +605,13 @@
             (as!=null?'<div class="ao-trade ao-avg"><span>Average</span><span class="num">'+gp(as)+'</span></div>':'')+'</div>'+
         '</div>'+
         ((d.avg_buy_24h||d.avg_sell_24h)?'<div class="faint ao-24">24h average · buy '+(d.avg_buy_24h?gp(d.avg_buy_24h):"—")+' · sell '+(d.avg_sell_24h?gp(d.avg_sell_24h):"—")+'</div>':'')+
-        '<div class="ao-side" role="tablist">'+
+        '<div class="ao-side'+(AO.edit?' hidden':'')+'" role="tablist">'+
           '<button class="ao-sidebtn" data-ao-side="buy">Buy offer</button>'+
           '<button class="ao-sidebtn" data-ao-side="sell">Sell offer</button>'+
         '</div>'+
         '<div class="ao-form">'+
           '<label><span class="ao-lab" id="ao-price-lab">Price (each)</span><input id="ao-price" autocomplete="off" inputmode="decimal"></label>'+
-          '<label><span class="ao-lab">Quantity</span><input id="ao-qty" autocomplete="off" inputmode="numeric" value="'+esc(String(AO.qty||1))+'"></label>'+
+          '<label><span class="ao-lab" id="ao-qty-lab">Quantity</span><input id="ao-qty" autocomplete="off" inputmode="numeric" value="'+esc(String(AO.qty||1))+'"></label>'+
         '</div>'+
         (AO.slot ? '' : slotPicker())+
         '<div class="faint" id="ao-hint" style="font-size:12px;margin-top:4px"></div>'+
@@ -629,9 +632,17 @@
       b.classList.toggle("on", b.getAttribute("data-ao-side")===side);
     });
     $("#ao-price-lab").textContent = buy ? "Buy price (each)" : "Sell price (each)";
-    $("#ao-price").value = gpInput(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
-    $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
-    $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
+    if(AO.edit){
+      // Editing: start from the offer as it stands, not the live price.
+      $("#ao-price").value = gpInput(AO.edit.price);
+      $("#ao-qty-lab").textContent = buy ? "Still to buy" : "Still listed";
+      $("#ao-hint").textContent = "Your current price. "+(AO.edit.done ? AO.edit.done+" already "+(buy?"bought":"sold")+" — they stay recorded. " : "")+"Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
+      $("#ao-place").textContent = "Update offer in slot "+AO.slot;
+    } else {
+      $("#ao-price").value = gpInput(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
+      $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
+      $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
+    }
     setStatus($("#ao-status"), "");
   }
   function slotPicker(){
@@ -648,11 +659,18 @@
     var price = parseGp($("#ao-price").value), qty = parseInt($("#ao-qty").value||"1", 10);
     if(isNaN(price) || price<=0){ setStatus($("#ao-status"),"Couldn't read the price — use e.g. 192.5 (millions), 2.1b, or 7,000 for exact gp.","err"); return; }
     if(!(qty>0)){ setStatus($("#ao-status"),"Quantity must be 1 or more.","err"); return; }
-    AO._busy = true; $("#ao-place").disabled = true; setStatus($("#ao-status"),"Placing…");
-    api("/api/report",{method:"POST",body:{type:AO.side==="sell"?"PS":"PB", item:AO.item.item, price:price, quantity:qty, slot:slot}})
+    AO._busy = true; $("#ao-place").disabled = true; setStatus($("#ao-status"), AO.edit ? "Updating…" : "Placing…");
+    // The bot sizes a buy offer by its lifetime total (everything bought so far
+    // plus what's still to buy); a sell by what's still listed. Add back the
+    // bought units so the new resting offer is exactly what was typed.
+    var sendQty = (AO.edit && AO.side==="buy") ? (AO.edit.base||0) + (AO.edit.done||0) + qty : qty;
+    var body = {type:AO.side==="sell"?"PS":"PB", item:AO.item.item, price:price, quantity:sendQty, slot:slot};
+    if(AO.edit && AO.edit.personal) body.notes = "personal";  // keep a personal lot personal
+    api("/api/report",{method:"POST",body:body})
       .then(function(){
         AO._busy = false; closeAddOffer(); loadSlots();
-        if(!AO.slot) flash("✅ "+(AO.side==="sell"?"Sell":"Buy")+" offer for "+AO.item.item+" placed in slot "+slot+".");
+        if(AO.edit) flash("✅ Offer in slot "+slot+" updated.");
+        else if(!AO.slot) flash("✅ "+(AO.side==="sell"?"Sell":"Buy")+" offer for "+AO.item.item+" placed in slot "+slot+".");
       })
       .catch(function(e){ AO._busy = false; $("#ao-place").disabled = false; setStatus($("#ao-status"), e.message, "err"); });
   }
@@ -1489,7 +1507,16 @@
         '<div class="slines">'+lines.join("")+'</div>'+
         ((tags||age)?'<div class="stags">'+tags+age+'</div>':'')+
         '<div class="sact">'+doneBtn+
-          '<span><button class="btn-ghost" data-refresh="'+x.flip_id+'" data-qty="'+(x.quantity||1)+'" title="One-click fix: closes a fully-sold listing, collects a finished buy, corrects the quantity, clears phantom progress">↻</button>'+
+          '<span>'+((x.stage==="buying"||x.stage==="selling") && x.offer_price
+            ? '<button class="btn-ghost" data-edit-offer="'+x.flip_id+'" data-item="'+esc(x.item)+'" data-side="'+(x.stage==="selling"?"sell":"buy")+'"'+
+              ' data-price="'+x.offer_price+'" data-slot="'+esc(String(x.slot))+'" data-account="'+esc(x.account||"")+'"'+
+              // What's still resting: left to buy, or still listed to sell.
+              ' data-qty="'+Math.max(1, shown-(x.stage==="selling"?(x.sold||0):(x.bought||0)))+'"'+
+              ' data-filled="'+(x.stage==="selling"?(x.sold||0):(x.bought||0))+'" data-personal="'+(x.personal?1:0)+'"'+
+              // Units from before this offer was re-armed (lifetime − current offer).
+              ' data-base="'+Math.max(0,(x.quantity||0)-shown)+'" title="Edit this offer\'s price or quantity">✎</button>'
+            : '')+
+          '<button class="btn-ghost" data-refresh="'+x.flip_id+'" data-qty="'+(x.quantity||1)+'" title="One-click fix: closes a fully-sold listing, collects a finished buy, corrects the quantity, clears phantom progress">↻</button>'+
           '<button class="btn-x" data-cancel="'+x.flip_id+'" title="Clear this slot">✕</button></span></div>'+
       '</div>';
     }
@@ -1556,6 +1583,16 @@
     tickAges();
     clearInterval(window._ageTimer);
     window._ageTimer = setInterval(tickAges, 1000);
+    el.querySelectorAll("[data-edit-offer]").forEach(function(b){
+      b.onclick = function(){
+        openAddOffer(b.getAttribute("data-slot"), b.getAttribute("data-account"), {
+          item: b.getAttribute("data-item"), side: b.getAttribute("data-side"),
+          qty: Number(b.getAttribute("data-qty"))||1,
+          edit: { price: Number(b.getAttribute("data-price")), done: Number(b.getAttribute("data-filled"))||0,
+                  base: Number(b.getAttribute("data-base"))||0, personal: b.getAttribute("data-personal")==="1" },
+        });
+      };
+    });
     el.querySelectorAll("[data-add-slot]").forEach(function(b){
       b.onclick = function(){ openAddOffer(b.getAttribute("data-add-slot"), b.getAttribute("data-acct-name")); };
     });
