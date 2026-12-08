@@ -121,6 +121,15 @@
   .ao-full{margin-top:10px;color:var(--loss);font-size:13px}
   .ao-form{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:12px}
   .ao-form input{width:100%;box-sizing:border-box;margin:0}
+  .fd-panel{max-width:420px}
+  .fd-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .fd-row input{flex:1;min-width:0;margin:0}
+  .fd-of{color:var(--muted);font-size:14px;white-space:nowrap}
+  .fd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .fd-chip{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}
+  .fd-chip.on{border-color:var(--gold);color:var(--gold)}
+  .fd-sum{margin-top:12px;font-size:13px;color:var(--muted);line-height:1.5}
+  .fd-go{width:100%;margin-top:12px}
   .bshort{display:none}
   /* Phones: two slot cards per row, compact. */
   @media (max-width:700px){
@@ -406,6 +415,13 @@
   </div>
 
   </div><!-- /#tab-drops -->
+<div id="fd" class="ao-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="fd-title">
+  <div class="ao-panel fd-panel">
+    <div class="ao-top"><b id="fd-title">Report bought</b><button class="btn-x" id="fd-close" aria-label="Close">✕</button></div>
+    <div id="fd-body"></div>
+    <div class="status" id="fd-status"></div>
+  </div>
+</div>
 <div id="ao" class="ao-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="ao-title">
   <div class="ao-panel">
     <div class="ao-top"><b id="ao-title">Add an offer</b><button class="btn-x" id="ao-close" aria-label="Close">✕</button></div>
@@ -551,6 +567,71 @@
     if(opts.item){ pickAddOffer(opts.item); }
     else { setTimeout(function(){ $("#ao-q").focus(); }, 30); }
   }
+  // ---- Bought / Sold: report all or part of a slot's offer.
+  var FD = { b:null };
+  function openFill(b){
+    var sell = b.getAttribute("data-type")==="NIS", max = Number(b.getAttribute("data-qty"));
+    var offer = Number(b.getAttribute("data-price")), ib = Number(b.getAttribute("data-ib"))||0, is = Number(b.getAttribute("data-is"))||0;
+    FD = { b:b, sell:sell, max:max, offer:offer };
+    var slot = b.getAttribute("data-slot"), acct = b.getAttribute("data-account"), item = b.getAttribute("data-item");
+    $("#fd-title").textContent = "Slot "+slot+(acct?" · "+acct:"")+" — report "+(sell?"sold":"bought");
+    var chips = '<button type="button" class="fd-chip on" data-fd-price="'+offer+'">Your offer '+gpApprox(offer)+'</button>'
+      + (ib ? '<button type="button" class="fd-chip" data-fd-price="'+ib+'">Instant buy '+gpApprox(ib)+'</button>' : '')
+      + (is ? '<button type="button" class="fd-chip" data-fd-price="'+is+'">Instant sell '+gpApprox(is)+'</button>' : '');
+    $("#fd-body").innerHTML =
+      '<div class="ao-head">'+itemIcon(b.getAttribute("data-item-id"), item)+'<b>'+esc(item)+'</b></div>'+
+      '<label class="ao-lab" for="fd-qty">How many '+(sell?"sold":"bought")+'?</label>'+
+      '<div class="fd-row"><input id="fd-qty" inputmode="numeric" value="'+max+'"><span class="fd-of">of '+gp(max)+'</span>'+
+      '<button type="button" class="btn-ghost" id="fd-all">All</button></div>'+
+      '<label class="ao-lab" for="fd-price" style="margin-top:12px">Price each</label>'+
+      '<div class="fd-row"><input id="fd-price" value="'+gpInput(offer)+'"></div>'+
+      '<div class="fd-chips">'+chips+'</div>'+
+      '<div class="fd-sum num" id="fd-sum"></div>'+
+      '<button class="btn btn-gold fd-go" id="fd-go">Report</button>';
+    $("#fd-qty").oninput = fillSummary; $("#fd-price").oninput = function(){ fillChips(); fillSummary(); };
+    $("#fd-all").onclick = function(){ $("#fd-qty").value = FD.max; fillSummary(); };
+    $("#fd-body").querySelectorAll("[data-fd-price]").forEach(function(c){
+      c.onclick = function(){ $("#fd-price").value = gpInput(Number(c.getAttribute("data-fd-price"))); fillChips(); fillSummary(); };
+    });
+    $("#fd-go").onclick = sendFill;
+    setStatus($("#fd-status"), "");
+    fillSummary();
+    $("#fd").classList.remove("hidden");
+    setTimeout(function(){ var q = $("#fd-qty"); q.focus(); q.select(); }, 30);
+  }
+  function fillQty(){ var v = String($("#fd-qty").value).replace(/[,\s]/g,""); return /^\d+$/.test(v) ? Number(v) : NaN; }
+  function fillChips(){
+    var p = parseGp($("#fd-price").value);
+    $("#fd-body").querySelectorAll("[data-fd-price]").forEach(function(c){ c.classList.toggle("on", Number(c.getAttribute("data-fd-price"))===p); });
+  }
+  function fillSummary(){
+    var q = fillQty(), p = parseGp($("#fd-price").value), go = $("#fd-go"), verb = FD.sell ? "sold" : "bought";
+    var ok = q>=1 && q<=FD.max && p>0;
+    go.disabled = !ok;
+    if(!(q>=1 && q<=FD.max)){ $("#fd-sum").textContent = "Enter 1 to "+gp(FD.max)+"."; go.textContent = "Report "+verb; return; }
+    if(!(p>0)){ $("#fd-sum").textContent = "Enter a price (e.g. 2.78b or 450m)."; go.textContent = "Report "+verb; return; }
+    var left = FD.max - q;
+    $("#fd-sum").innerHTML = gp(q)+" × "+gp(p)+" = <b>"+gp(q*p)+"</b>"
+      + (left>0 ? "<br>"+gp(left)+" still "+(FD.sell?"listed":"buying")+" in this slot" : "<br>This "+(FD.sell?"sell":"buy")+" offer is complete");
+    go.textContent = "Report "+gp(q)+" "+verb;
+  }
+  function sendFill(){
+    var b = FD.b, q = fillQty(), p = parseGp($("#fd-price").value);
+    if(!(q>=1 && q<=FD.max && p>0)) return;
+    var go = $("#fd-go"); go.disabled = true;
+    api("/api/report",{method:"POST",body:{ type:b.getAttribute("data-type"), item:b.getAttribute("data-item"),
+      price:p, quantity:q, slot:b.getAttribute("data-slot") }})
+      .then(function(j){ closeFill(); if(j.quarantined) alert("⚠️ "+(j.warning||"Held for review")); loadSlots(); reloadAccounts(); })
+      .catch(function(e){ go.disabled = false; setStatus($("#fd-status"), e.message, "err"); });
+  }
+  function closeFill(){ $("#fd").classList.add("hidden"); }
+  $("#fd-close").onclick = closeFill;
+  $("#fd").addEventListener("click", function(e){ if(e.target.id==="fd") closeFill(); });
+  document.addEventListener("keydown", function(e){
+    if($("#fd").classList.contains("hidden")) return;
+    if(e.key==="Escape") closeFill();
+    if(e.key==="Enter" && !$("#fd-go").disabled) sendFill();
+  });
   function closeAddOffer(){ $("#ao").classList.add("hidden"); }
   $("#ao-close").onclick = closeAddOffer;
   $("#ao").addEventListener("click", function(e){ if(e.target.id==="ao") closeAddOffer(); });
@@ -1498,7 +1579,7 @@
         ? '<span class="num age" data-age="'+esc(x.offer_at)+'" title="How long this offer has sat at this price"></span>' : '';
       var remaining = x.stage==="selling" ? shown-(x.sold||0) : x.stage==="buying" ? shown-(x.bought||0) : 0;
       var doneBtn = (x.stage==="buying"||x.stage==="selling") && x.offer_price && remaining>0
-        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
+        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'" data-item-id="'+(x.item_id||"")+'" data-account="'+esc(x.account||"")+'" data-ib="'+(c.instant_buy||"")+'" data-is="'+(c.instant_sell||"")+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
       var icon = itemIcon(x.item_id, x.item);
       return '<div class="scard '+tone+'">'+
         '<div class="shead"><span><span class="snum" title="'+esc(x.account)+'">'+esc(String(x.slot))+'</span> <span class="sside '+esc(x.stage)+'">'+side+'</span></span>'+badge+'</div>'+
@@ -1597,16 +1678,7 @@
       b.onclick = function(){ openAddOffer(b.getAttribute("data-add-slot"), b.getAttribute("data-acct-name")); };
     });
     el.querySelectorAll("[data-done]").forEach(function(b){
-      b.onclick = function(){
-        var type = b.getAttribute("data-type"), qty = Number(b.getAttribute("data-qty"));
-        var body = { type:type, item:b.getAttribute("data-item"), price:Number(b.getAttribute("data-price")),
-          quantity:qty, slot:b.getAttribute("data-slot") };
-        if(!confirm("Report "+(type==="NIS"?"sold":"bought")+": "+gp(qty)+" × "+body.item+" at "+gp(body.price)+" (slot "+body.slot+")?")) return;
-        b.disabled = true;
-        api("/api/report",{method:"POST",body:body})
-          .then(function(j){ if(j.quarantined) alert("⚠️ "+(j.warning||"Held for review")); loadSlots(); reloadAccounts(); })
-          .catch(function(e){ b.disabled = false; alert(e.message); });
-      };
+      b.onclick = function(){ openFill(b); };
     });
     el.querySelectorAll("[data-cancel]").forEach(function(b){
       b.onclick = function(){
