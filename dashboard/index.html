@@ -125,9 +125,6 @@
   .fd-row{display:flex;align-items:center;gap:8px;margin-top:6px}
   .fd-row input{flex:1;min-width:0;margin:0}
   .fd-of{color:var(--muted);font-size:14px;white-space:nowrap}
-  .fd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .fd-chip{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer}
-  .fd-chip.on{border-color:var(--gold);color:var(--gold)}
   .fd-sum{margin-top:12px;font-size:13px;color:var(--muted);line-height:1.5}
   .fd-go{width:100%;margin-top:12px}
   .bshort{display:none}
@@ -571,28 +568,21 @@
   var FD = { b:null };
   function openFill(b){
     var sell = b.getAttribute("data-type")==="NIS", max = Number(b.getAttribute("data-qty"));
-    var offer = Number(b.getAttribute("data-price")), ib = Number(b.getAttribute("data-ib"))||0, is = Number(b.getAttribute("data-is"))||0;
+    var offer = Number(b.getAttribute("data-price"));
     FD = { b:b, sell:sell, max:max, offer:offer };
     var slot = b.getAttribute("data-slot"), acct = b.getAttribute("data-account"), item = b.getAttribute("data-item");
     $("#fd-title").textContent = "Slot "+slot+(acct?" · "+acct:"")+" — report "+(sell?"sold":"bought");
-    var chips = '<button type="button" class="fd-chip on" data-fd-price="'+offer+'">Your offer '+gpApprox(offer)+'</button>'
-      + (ib ? '<button type="button" class="fd-chip" data-fd-price="'+ib+'">Instant buy '+gpApprox(ib)+'</button>' : '')
-      + (is ? '<button type="button" class="fd-chip" data-fd-price="'+is+'">Instant sell '+gpApprox(is)+'</button>' : '');
     $("#fd-body").innerHTML =
       '<div class="ao-head">'+itemIcon(b.getAttribute("data-item-id"), item)+'<b>'+esc(item)+'</b></div>'+
       '<label class="ao-lab" for="fd-qty">How many '+(sell?"sold":"bought")+'?</label>'+
       '<div class="fd-row"><input id="fd-qty" inputmode="numeric" value="'+max+'"><span class="fd-of">of '+gp(max)+'</span>'+
       '<button type="button" class="btn-ghost" id="fd-all">All</button></div>'+
-      '<label class="ao-lab" for="fd-price" style="margin-top:12px">Price each</label>'+
+      '<label class="ao-lab" for="fd-price" style="margin-top:12px">Price each — your listed '+(sell?"sell":"buy")+' offer</label>'+
       '<div class="fd-row"><input id="fd-price" value="'+gpInput(offer)+'"></div>'+
-      '<div class="fd-chips">'+chips+'</div>'+
       '<div class="fd-sum num" id="fd-sum"></div>'+
       '<button class="btn btn-gold fd-go" id="fd-go">Report</button>';
-    $("#fd-qty").oninput = fillSummary; $("#fd-price").oninput = function(){ fillChips(); fillSummary(); };
+    $("#fd-qty").oninput = fillSummary; $("#fd-price").oninput = fillSummary;
     $("#fd-all").onclick = function(){ $("#fd-qty").value = FD.max; fillSummary(); };
-    $("#fd-body").querySelectorAll("[data-fd-price]").forEach(function(c){
-      c.onclick = function(){ $("#fd-price").value = gpInput(Number(c.getAttribute("data-fd-price"))); fillChips(); fillSummary(); };
-    });
     $("#fd-go").onclick = sendFill;
     setStatus($("#fd-status"), "");
     fillSummary();
@@ -600,10 +590,6 @@
     setTimeout(function(){ var q = $("#fd-qty"); q.focus(); q.select(); }, 30);
   }
   function fillQty(){ var v = String($("#fd-qty").value).replace(/[,\s]/g,""); return /^\d+$/.test(v) ? Number(v) : NaN; }
-  function fillChips(){
-    var p = parseGp($("#fd-price").value);
-    $("#fd-body").querySelectorAll("[data-fd-price]").forEach(function(c){ c.classList.toggle("on", Number(c.getAttribute("data-fd-price"))===p); });
-  }
   function fillSummary(){
     var q = fillQty(), p = parseGp($("#fd-price").value), go = $("#fd-go"), verb = FD.sell ? "sold" : "bought";
     var ok = q>=1 && q<=FD.max && p>0;
@@ -1579,7 +1565,7 @@
         ? '<span class="num age" data-age="'+esc(x.offer_at)+'" title="How long this offer has sat at this price"></span>' : '';
       var remaining = x.stage==="selling" ? shown-(x.sold||0) : x.stage==="buying" ? shown-(x.bought||0) : 0;
       var doneBtn = (x.stage==="buying"||x.stage==="selling") && x.offer_price && remaining>0
-        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'" data-item-id="'+(x.item_id||"")+'" data-account="'+esc(x.account||"")+'" data-ib="'+(c.instant_buy||"")+'" data-is="'+(c.instant_sell||"")+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
+        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'" data-item-id="'+(x.item_id||"")+'" data-account="'+esc(x.account||"")+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
       var icon = itemIcon(x.item_id, x.item);
       return '<div class="scard '+tone+'">'+
         '<div class="shead"><span><span class="snum" title="'+esc(x.account)+'">'+esc(String(x.slot))+'</span> <span class="sside '+esc(x.stage)+'">'+side+'</span></span>'+badge+'</div>'+
