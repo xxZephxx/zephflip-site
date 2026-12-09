@@ -118,6 +118,11 @@
   .ao-sidebtn.on[data-ao-side="buy"]{border-color:var(--gold);color:var(--gold);background:rgba(230,197,131,.08)}
   .ao-sidebtn.on[data-ao-side="sell"]{border-color:var(--loss);color:var(--loss);background:rgba(242,114,111,.08)}
   .ao-slotpick{display:block;margin-top:10px} .ao-slotpick select{width:100%}
+  .ao-types{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .ao-type{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
+  .ao-type.on{border-color:var(--amethyst);color:var(--ink);background:rgba(167,139,250,.12)}
+  .ao-type:disabled{opacity:.4;cursor:not-allowed}
+  .ao-cost{display:block;margin-top:10px} .ao-cost input{width:100%;box-sizing:border-box;margin:0}
   .ao-full{margin-top:10px;color:var(--loss);font-size:13px}
   .ao-form{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:12px}
   .ao-form input{width:100%;box-sizing:border-box;margin:0}
@@ -539,7 +544,15 @@
   };
 
   // ---- Add a buy or sell offer to an empty slot: search → prices → place ----
-  var AO = { slot: null, item: null, timer: null, seq: 0, side: "buy" };
+  var AO = { slot: null, item: null, timer: null, seq: 0, side: "buy", type: "" };
+  // Offer types: the note sent with the offer, its label, and what it means.
+  var AO_TYPES = [
+    ["", "Flip", "A normal flip — counts toward your profit"],
+    ["personal", "Personal", "Off your profit ledger — e.g. something you're buying to use"],
+    ["pvm drop", "⚔️ PvM drop", "Selling a PvM drop — logged in your Drops tab"],
+    ["clue drop", "📜 Clue drop", "Selling a clue reward — logged in your Drops tab"],
+    ["assembly", "🔨 Assembled", "Selling an item you assembled — its cost is what the parts cost you"],
+  ];
   // Empty slots across every account, from the latest slots snapshot:
   // [{slot:"2.3", account:"Alt", account_id:2}], current account tab first.
   function emptySlots(){
@@ -554,6 +567,8 @@
     opts = opts || {};
     AO.slot = slot; AO.item = null; AO.side = opts.side || "buy"; AO.qty = opts.qty || 1;
     AO.edit = opts.edit || null;  // {price, done, personal} when editing an offer
+    AO.type = opts.type || "";  // see AO_TYPES
+    AO.cost = opts.cost || null;  // parts cost each, for an assembled item
     $("#ao-title").textContent = AO.edit
       ? "Slot "+slot+(account?" · "+account:"")+" — edit "+(AO.side==="sell"?"sell":"buy")+" offer"
       : slot ? "Slot "+slot+(account?" · "+account:"")+" — add an offer" : "Add an offer to a slot";
@@ -679,6 +694,12 @@
           '<button class="ao-sidebtn" data-ao-side="buy">Buy offer</button>'+
           '<button class="ao-sidebtn" data-ao-side="sell">Sell offer</button>'+
         '</div>'+
+        '<div class="ao-types" role="radiogroup" aria-label="Offer type">'+
+          AO_TYPES.filter(function(t){ return !(AO.edit && t[0]==="assembly"); }).map(function(t){
+            return '<button type="button" class="ao-type" data-ao-type="'+t[0]+'" title="'+esc(t[2])+'">'+t[1]+'</button>';
+          }).join("")+
+        '</div>'+
+        '<label class="ao-cost hidden" id="ao-cost-wrap"><span class="ao-lab">Parts cost (each)</span><input id="ao-cost" autocomplete="off" inputmode="decimal"></label>'+
         '<div class="ao-form">'+
           '<label><span class="ao-lab" id="ao-price-lab">Price (each)</span><input id="ao-price" autocomplete="off" inputmode="decimal"></label>'+
           '<label><span class="ao-lab" id="ao-qty-lab">Quantity</span><input id="ao-qty" autocomplete="off" inputmode="numeric" value="'+esc(String(AO.qty||1))+'"></label>'+
@@ -687,8 +708,19 @@
         '<div class="faint" id="ao-hint" style="font-size:12px;margin-top:4px"></div>'+
         '<button class="btn" id="ao-place" style="margin-top:10px;width:100%"></button>';
       $("#ao-item").querySelectorAll("[data-ao-side]").forEach(function(b){
-        b.onclick = function(){ setAddOfferSide(b.getAttribute("data-ao-side")); };
+        b.onclick = function(){
+          // Assembled is a sell-only type: picking Buy goes back to a plain flip.
+          if(b.getAttribute("data-ao-side")==="buy" && AO.type==="assembly") AO.type = "";
+          setAddOfferSide(b.getAttribute("data-ao-side"));
+        };
       });
+      $("#ao-item").querySelectorAll("[data-ao-type]").forEach(function(b){
+        b.onclick = function(){
+          AO.type = b.getAttribute("data-ao-type");
+          if(AO.type==="assembly" && AO.side!=="sell") setAddOfferSide("sell"); else setAddOfferType();
+        };
+      });
+      if(AO.cost) $("#ao-cost").value = gpInput(AO.cost);
       setAddOfferSide(AO.side);
       $("#ao-place").onclick = placeAddOffer;
     }).catch(function(e){ $("#ao-item").innerHTML = '<div class="faint">'+esc(e.message)+'</div>'; });
@@ -713,7 +745,23 @@
       $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
       $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
     }
+    setAddOfferType();
     setStatus($("#ao-status"), "");
+  }
+  // Type chips: highlight the chosen one; Assembled shows the parts-cost box.
+  function setAddOfferType(){
+    var asm = AO.type==="assembly";
+    $("#ao-item").querySelectorAll("[data-ao-type]").forEach(function(b){
+      b.classList.toggle("on", b.getAttribute("data-ao-type")===AO.type);
+    });
+    var wrap = $("#ao-cost-wrap");
+    if(wrap) wrap.classList.toggle("hidden", !asm);
+    if(asm && !AO.edit){
+      $("#ao-hint").textContent = "Parts cost is saved as what you paid for it — it skips the price check and is never shared — so this sale's profit is right. Type 192.5 for 192.5m, 2.1b, or exact gp.";
+    } else if(!AO.edit){
+      var buy = AO.side==="buy";
+      $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
+    }
   }
   function slotPicker(){
     var empty = emptySlots();
@@ -735,8 +783,18 @@
     // bought units so the new resting offer is exactly what was typed.
     var sendQty = (AO.edit && AO.side==="buy") ? (AO.edit.base||0) + (AO.edit.done||0) + qty : qty;
     var body = {type:AO.side==="sell"?"PS":"PB", item:AO.item.item, price:price, quantity:sendQty, slot:slot};
-    if(AO.edit && AO.edit.personal) body.notes = "personal";  // keep a personal lot personal
-    api("/api/report",{method:"POST",body:body})
+    var asm = AO.type==="assembly" && AO.side==="sell" && !AO.edit;
+    if(AO.type && !asm) body.notes = AO.type;
+    else if(AO.edit && AO.edit.personal) body.notes = "personal";  // keep a personal lot personal
+    var first = Promise.resolve();
+    if(asm){
+      // An assembled item: file what the parts cost as its buy (skips the price
+      // check, never shared), then list it — so the sale's profit is real.
+      var cost = parseGp($("#ao-cost").value);
+      if(isNaN(cost) || cost<=0){ AO._busy = false; $("#ao-place").disabled = false; setStatus($("#ao-status"),"Enter what the parts cost you (each) — e.g. 1.92b.","err"); return; }
+      first = api("/api/report",{method:"POST",body:{type:"NIB", item:AO.item.item, price:cost, quantity:qty, notes:"assembly"}});
+    }
+    first.then(function(){ return api("/api/report",{method:"POST",body:body}); })
       .then(function(){
         AO._busy = false; closeAddOffer(); loadSlots();
         if(AO.edit) flash("✅ Offer in slot "+slot+" updated.");
@@ -824,7 +882,7 @@
         }).join("")+
         '<div class="apart tot"><span>Parts cost</span><span class="num">'+gp(r.parts_cost)+'</span></div>'+
         '<div class="apart"><span>Sells for (instant-buy)</span><span class="aright"><span class="num">'+gp(r.sell_instant_buy)+'</span>'+
-          '<button class="aoffer sell" data-asm-offer="'+esc(r.product)+'" data-asm-qty="1" data-asm-side="sell" title="Put a sell offer for '+esc(r.product)+' in one of your empty slots">＋ Offer</button></span></div>'+
+          '<button class="aoffer sell" data-asm-offer="'+esc(r.product)+'" data-asm-qty="1" data-asm-side="sell" data-asm-cost="'+(r.parts_cost||"")+'" title="Put a sell offer for '+esc(r.product)+' in one of your empty slots">＋ Offer</button></span></div>'+
         '<div class="apart"><span>GE tax</span><span class="num loss">−'+gp(Math.floor(r.sell_instant_buy*2/100))+'</span></div>'+
         '<div class="apart tot"><span>Margin</span><span class="num '+(r.margin>=0?"profit":"loss")+'">'+sg(r.margin)+'</span></div>'+
         (r.source?'<div class="faint" style="margin-top:6px;font-size:12px"><a href="'+esc(r.source)+'" target="_blank" rel="noopener">Recipe on the Wiki ↗</a></div>':'')+
@@ -842,7 +900,9 @@
       b.onclick = function(e){
         e.stopPropagation();
         var go = function(){ openAddOffer(null, null, { item: b.getAttribute("data-asm-offer"),
-          qty: Number(b.getAttribute("data-asm-qty"))||1, side: b.getAttribute("data-asm-side") }); };
+          qty: Number(b.getAttribute("data-asm-qty"))||1, side: b.getAttribute("data-asm-side"),
+          type: b.getAttribute("data-asm-cost") ? "assembly" : "",
+          cost: Number(b.getAttribute("data-asm-cost"))||null }); };
         if(window._lastSlotsPayload) go(); else loadSlots().then(go);
       };
     });
@@ -1554,7 +1614,9 @@
       var tags = "";
       if(x.stage==="buying" && x.bought>0) tags += '<span class="pill">'+gp(x.bought)+'/'+gp(shown)+' bought</span> ';
       if(x.stage==="selling" && x.sold>0) tags += '<span class="pill">'+gp(x.sold)+'/'+gp(shown)+' sold</span> ';
-      if(x.personal) tags += '<span class="pill" title="Off the profit ledger — closes when collected">personal</span> ';
+      if(x.note==="pvm drop") tags += '<span class="pill" title="Logged in your Drops tab when sold">⚔️ PvM drop</span> ';
+      else if(x.note==="clue drop") tags += '<span class="pill" title="Logged in your Drops tab when sold">📜 Clue drop</span> ';
+      else if(x.personal) tags += '<span class="pill" title="Off the profit ledger — closes when collected">personal</span> ';
       var price = x.stage==="bought" ? (x.cost||0) : (x.offer_price||0);
       var priceLine = (shown>1 ? gp(shown)+' × ' : '')+'<b>'+gp(price)+'</b>'+(x.stage==="bought"?' <span class="faint">cost</span>':'');
       var live = (c.instant_buy!=null)
@@ -1568,7 +1630,7 @@
         ? '<span class="num age" data-age="'+esc(x.offer_at)+'" title="How long this offer has sat at this price"></span>' : '';
       var remaining = x.stage==="selling" ? shown-(x.sold||0) : x.stage==="buying" ? shown-(x.bought||0) : 0;
       var doneBtn = (x.stage==="buying"||x.stage==="selling") && x.offer_price && remaining>0
-        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'" data-item-id="'+(x.item_id||"")+'" data-account="'+esc(x.account||"")+'" data-note="'+(x.personal?"personal":"")+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
+        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'" data-item-id="'+(x.item_id||"")+'" data-account="'+esc(x.account||"")+'" data-note="'+esc(x.note||(x.personal?"personal":""))+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
       var icon = itemIcon(x.item_id, x.item);
       return '<div class="scard '+tone+'">'+
         '<div class="shead"><span><span class="snum" title="'+esc(x.account)+'">'+esc(String(x.slot))+'</span> <span class="sside '+esc(x.stage)+'">'+side+'</span></span>'+badge+'</div>'+
@@ -1582,7 +1644,7 @@
               ' data-price="'+x.offer_price+'" data-slot="'+esc(String(x.slot))+'" data-account="'+esc(x.account||"")+'"'+
               // What's still resting: left to buy, or still listed to sell.
               ' data-qty="'+Math.max(1, shown-(x.stage==="selling"?(x.sold||0):(x.bought||0)))+'"'+
-              ' data-filled="'+(x.stage==="selling"?(x.sold||0):(x.bought||0))+'" data-personal="'+(x.personal?1:0)+'"'+
+              ' data-filled="'+(x.stage==="selling"?(x.sold||0):(x.bought||0))+'" data-personal="'+(x.personal?1:0)+'" data-note="'+esc(x.note||"")+'"'+
               // Units from before this offer was re-armed (lifetime − current offer).
               ' data-base="'+Math.max(0,(x.quantity||0)-shown)+'" title="Edit this offer\'s price or quantity">✎</button>'
             : '')+
@@ -1660,6 +1722,7 @@
           qty: Number(b.getAttribute("data-qty"))||1,
           edit: { price: Number(b.getAttribute("data-price")), done: Number(b.getAttribute("data-filled"))||0,
                   base: Number(b.getAttribute("data-base"))||0, personal: b.getAttribute("data-personal")==="1" },
+          type: b.getAttribute("data-note") || (b.getAttribute("data-personal")==="1" ? "personal" : ""),
         });
       };
     });
