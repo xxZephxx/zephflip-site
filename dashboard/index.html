@@ -123,10 +123,16 @@
   .ao-type.on{border-color:var(--amethyst);color:var(--ink);background:rgba(167,139,250,.12)}
   .ao-type:disabled{opacity:.4;cursor:not-allowed}
   .ao-parts{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2)}
-  .ao-prow{display:grid;grid-template-columns:28px 1fr 130px;gap:8px;align-items:center;margin-top:6px;font-size:13.5px}
+  .ao-prow,.ao-phead{display:grid;grid-template-columns:28px minmax(0,1fr) 56px 118px 26px;gap:7px;align-items:center;margin-top:6px;font-size:13.5px}
+  .ao-phead{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);margin-top:8px}
+  .ao-picon{display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+  .ao-pdel{background:none;border:1px solid var(--line);border-radius:8px;color:var(--loss);width:26px;height:26px;padding:0;cursor:pointer;font-size:12px}
+  .ao-pbtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .ao-pbtns .btn-ghost{font-size:12.5px;padding:5px 10px}
   .ao-prow .sicon{width:26px;height:26px}
   .ao-prow input{width:100%;box-sizing:border-box;margin:0;padding:6px 8px;font-size:13px}
   .ao-pname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  input.ao-pname{width:100%;box-sizing:border-box;margin:0;padding:6px 8px;font-size:13px}
   .ao-pqty{color:var(--muted)}
   .ao-ptot{display:flex;justify-content:space-between;border-top:1px dashed var(--line);margin-top:8px;padding-top:7px;font-weight:700}
   .ao-pnote{font-size:12px;margin-top:4px}
@@ -160,6 +166,8 @@
     .sdone{padding:5px 6px;font-size:11px;letter-spacing:.08em}
     .sempty{min-height:110px;font-size:13px;border-radius:12px}
     .ao-panel{align-self:flex-end;max-height:88vh;border-radius:16px 16px 0 0}
+    .ao-prow,.ao-phead{grid-template-columns:26px minmax(0,1fr) 40px 96px 24px;gap:5px}
+    .ao-prow input{padding:6px 6px}
     .ao-wrap{padding:0}
   }
   /* Drops log */
@@ -576,6 +584,7 @@
     AO.edit = opts.edit || null;  // {price, done, personal} when editing an offer
     AO.type = opts.type || "";  // see AO_TYPES
     AO.title = null;  // the panel's own title, restored when leaving Assembled
+    AO.parts = null;  // the assembled-item parts list (built from the recipe)
     $("#ao-title").textContent = AO.edit
       ? "Slot "+slot+(account?" · "+account:"")+" — edit "+(AO.side==="sell"?"sell":"buy")+" offer"
       : slot ? "Slot "+slot+(account?" · "+account:"")+" — add an offer" : "Add an offer to a slot";
@@ -780,46 +789,77 @@
     }
   }
   // The recipe's parts, each pre-filled with its current instant-sell price
-  // (what a patient buy pays). Edit any price to what you actually paid; the
-  // cost each is the sum of quantity × price.
+  // (what a patient buy pays). Everything is editable — price, how many, remove
+  // a part, add one the recipe doesn't list — and the cost each sums itself.
   function renderAssemblyParts(){
     var box = $("#ao-parts"), d = AO.item || {};
+    function recipe(){
+      return (ASM.rows||[]).filter(function(x){ return x.item_id===d.item_id || x.product===d.item; })[0];
+    }
+    function fromRecipe(){
+      var r = recipe();
+      AO.parts = r ? r.parts.map(function(p){ return { name:p.name, item_id:p.item_id, qty:p.qty, price:p.instant_sell }; }) : [];
+    }
     function draw(){
-      var r = (ASM.rows||[]).filter(function(x){ return x.item_id===d.item_id || x.product===d.item; })[0];
-      if(!r){
-        box.innerHTML = '<div class="faint ao-pnote">No recipe on file for '+esc(d.item||"this item")+' — type its cost each below.</div>';
-        return;
-      }
-      box.innerHTML = '<div class="ao-lab">Parts for one '+esc(r.product)+' — what you paid each</div>'+
-        r.parts.map(function(p, i){
-          return '<div class="ao-prow">'+itemIcon(p.item_id, p.name)+
-            '<span class="ao-pname" title="'+esc(p.name)+'">'+(p.qty>1?'<span class="ao-pqty">'+gp(p.qty)+' × </span>':'')+esc(p.name)+'</span>'+
-            '<input class="num" data-ao-part="'+i+'" data-qty="'+p.qty+'" inputmode="decimal" autocomplete="off" value="'+esc(gpInput(p.instant_sell))+'"></div>';
+      if(!AO.parts) fromRecipe();
+      var r = recipe();
+      box.innerHTML = '<div class="ao-lab">'+(r ? 'Parts for one '+esc(r.product) : 'Parts for one '+esc(d.item||"item"))+' — what you paid each</div>'+
+        '<div class="ao-phead"><span></span><span>Part</span><span>Qty</span><span>Price each</span><span></span></div>'+
+        AO.parts.map(function(p, i){
+          return '<div class="ao-prow">'+(p.item_id ? itemIcon(p.item_id, p.name) : '<span class="sicon ao-picon">🔩</span>')+
+            (p.custom
+              ? '<input class="ao-pname" data-ao-pname="'+i+'" placeholder="Part name" value="'+esc(p.name||"")+'">'
+              : '<span class="ao-pname" title="'+esc(p.name)+'">'+esc(p.name)+'</span>')+
+            '<input class="num" data-ao-pqty="'+i+'" inputmode="numeric" autocomplete="off" value="'+esc(String(p.qty))+'">'+
+            '<input class="num" data-ao-pprice="'+i+'" inputmode="decimal" autocomplete="off" value="'+esc(typeof p.price==="number"?gpInput(p.price):(p.price||""))+'" placeholder="e.g. 731m">'+
+            '<button type="button" class="ao-pdel" data-ao-pdel="'+i+'" title="Remove this part" aria-label="Remove '+esc(p.name||"part")+'">✕</button></div>';
         }).join("")+
+        (AO.parts.length ? '' : '<div class="faint ao-pnote">'+(r ? 'No parts left — add one, or reset to the recipe.' : 'No recipe on file — add the parts you used.')+'</div>')+
+        '<div class="ao-pbtns"><button type="button" class="btn-ghost" id="ao-padd">＋ Add a part</button>'+
+          (r ? '<button type="button" class="btn-ghost" id="ao-preset">Reset to recipe</button>' : '')+'</div>'+
         '<div class="ao-ptot"><span>Parts cost each</span><span class="num" id="ao-ptotal"></span></div>'+
         '<div class="faint ao-pnote" id="ao-pmargin"></div>';
-      box.querySelectorAll("[data-ao-part]").forEach(function(inp){ inp.oninput = sumParts; });
+      box.querySelectorAll("[data-ao-pqty]").forEach(function(inp){
+        inp.oninput = function(){ AO.parts[+inp.getAttribute("data-ao-pqty")].qty = inp.value; sumParts(); };
+      });
+      box.querySelectorAll("[data-ao-pprice]").forEach(function(inp){
+        inp.oninput = function(){ AO.parts[+inp.getAttribute("data-ao-pprice")].price = inp.value; sumParts(); };
+      });
+      box.querySelectorAll("[data-ao-pname]").forEach(function(inp){
+        inp.oninput = function(){ AO.parts[+inp.getAttribute("data-ao-pname")].name = inp.value; };
+      });
+      box.querySelectorAll("[data-ao-pdel]").forEach(function(b){
+        b.onclick = function(){ AO.parts.splice(+b.getAttribute("data-ao-pdel"), 1); draw(); };
+      });
+      $("#ao-padd").onclick = function(){
+        AO.parts.push({ name:"", qty:1, price:null, custom:true }); draw();
+        var names = box.querySelectorAll("[data-ao-pname]"); if(names.length) names[names.length-1].focus();
+      };
+      if($("#ao-preset")) $("#ao-preset").onclick = function(){ fromRecipe(); draw(); };
       sumParts();
     }
     if(ASM.rows){ draw(); return; }
     box.innerHTML = '<div class="faint ao-pnote">Loading the recipe…</div>';
     api("/api/assembly").then(function(p){ ASM.rows = p.recipes||[]; ASM.meta = p; if(AO.type==="assembly") draw(); })
-      .catch(function(e){ box.innerHTML = '<div class="faint ao-pnote">'+esc(e.message)+' — type the cost each below.</div>'; });
+      .catch(function(e){ ASM.rows = ASM.rows || []; if(AO.type==="assembly") draw(); setStatus($("#ao-status"), e.message+" — add the parts yourself.", "err"); });
   }
+  // A price box holds either a number (pre-filled) or what was typed.
+  function partPrice(v){ return typeof v==="number" ? v : parseGp(v); }
   function sumParts(){
     var total = 0, ok = true;
-    $("#ao-parts").querySelectorAll("[data-ao-part]").forEach(function(inp){
-      var v = parseGp(inp.value);
-      if(isNaN(v) || v<0){ ok = false; return; }
-      total += v * Number(inp.getAttribute("data-qty"));
+    (AO.parts||[]).forEach(function(p){
+      var price = partPrice(p.price), qty = parseInt(String(p.qty).replace(/[,\s]/g,""), 10);
+      if(isNaN(price) || price<0 || !(qty>=0)){ ok = false; return; }
+      total += price * qty;
     });
+    ok = ok && (AO.parts||[]).length>0;
     $("#ao-ptotal").textContent = ok ? gp(total) : "—";
     if(ok) $("#ao-price").value = gpInput(total);
     var d = AO.item || {}, m = $("#ao-pmargin");
     if(ok && d.instant_buy){
       var net = d.instant_buy - Math.floor(d.instant_buy*2/100) - total;
       m.innerHTML = 'Sells for '+gp(d.instant_buy)+' now → <span class="'+(net>=0?"profit":"loss")+'">'+(net>=0?"+":"−")+gp(Math.abs(net))+'</span> each after tax';
-    } else { m.textContent = ""; }
+    } else { m.textContent = ok ? "" : "Fill in a price and quantity for every part."; }
   }
   function slotPicker(){
     var empty = emptySlots();
