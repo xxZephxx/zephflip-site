@@ -606,7 +606,10 @@
     if(!(q>=1 && q<=FD.max && p>0)) return;
     var go = $("#fd-go"); go.disabled = true;
     api("/api/report",{method:"POST",body:{ type:b.getAttribute("data-type"), item:b.getAttribute("data-item"),
-      price:p, quantity:q, slot:b.getAttribute("data-slot") }})
+      price:p, quantity:q, slot:b.getAttribute("data-slot"),
+      // A personal slot's fill must say so, or it files as a normal ledger trade
+      // and never fills the personal offer.
+      notes:b.getAttribute("data-note")||"" }})
       .then(function(j){ closeFill(); if(j.quarantined) alert("⚠️ "+(j.warning||"Held for review")); loadSlots(); reloadAccounts(); })
       .catch(function(e){ go.disabled = false; setStatus($("#fd-status"), e.message, "err"); });
   }
@@ -1565,7 +1568,7 @@
         ? '<span class="num age" data-age="'+esc(x.offer_at)+'" title="How long this offer has sat at this price"></span>' : '';
       var remaining = x.stage==="selling" ? shown-(x.sold||0) : x.stage==="buying" ? shown-(x.bought||0) : 0;
       var doneBtn = (x.stage==="buying"||x.stage==="selling") && x.offer_price && remaining>0
-        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'" data-item-id="'+(x.item_id||"")+'" data-account="'+esc(x.account||"")+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
+        ? '<button class="sdone" data-done="'+x.flip_id+'" data-type="'+(x.stage==="selling"?"NIS":"NIB")+'" data-item="'+esc(x.item)+'" data-price="'+x.offer_price+'" data-qty="'+remaining+'" data-slot="'+esc(String(x.slot))+'" data-item-id="'+(x.item_id||"")+'" data-account="'+esc(x.account||"")+'" data-note="'+(x.personal?"personal":"")+'">'+(x.stage==="selling"?"Sold":"Bought")+'</button>' : '<span></span>';
       var icon = itemIcon(x.item_id, x.item);
       return '<div class="scard '+tone+'">'+
         '<div class="shead"><span><span class="snum" title="'+esc(x.account)+'">'+esc(String(x.slot))+'</span> <span class="sside '+esc(x.stage)+'">'+side+'</span></span>'+badge+'</div>'+
