@@ -33,6 +33,9 @@
   .mrow .mmid{margin:7px 0 0;font-size:14px}
   .mrow .mbot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap}
   .mrow .mlab{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 3px}
+  .w-trade{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:4px 9px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .w-trade.on[data-side="buys"]{border-color:var(--profit);color:var(--profit);background:rgba(87,214,141,.08)}
+  .w-trade.on[data-side="sells"]{border-color:var(--loss);color:var(--loss);background:rgba(242,114,111,.08)}
   .tier{font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;
     background:var(--panel2);color:var(--gold);text-transform:capitalize;}
   /* GE slot cards */
@@ -316,7 +319,7 @@
 
   <div class="card">
     <div class="sec-title">👀 Watchlist <span id="w-updated" class="faint" style="float:right;font-weight:400;letter-spacing:0;text-transform:none;font-size:11px"></span></div>
-    <div class="faint" style="font-size:12px;margin:-4px 0 8px">Add an item, then tune it on its row: an <b>Alert when ≥</b> profit / ROI, and a <b>Crash / Spike %</b> to get DMed when its price makes a big move. Leave a field blank for any move.</div>
+    <div class="faint" style="font-size:12px;margin:-4px 0 8px">Add an item, then tune it on its row: an <b>Alert when ≥</b> profit / ROI, a <b>Crash / Spike %</b> to get DMed when its price makes a big move, and <b>DM each trade</b> for a DM on every GE instant buy or sell. Leave a field blank for any move.</div>
     <div class="row">
       <input id="w-item" class="grow" placeholder="add an item to watch" autocomplete="off">
       <button class="btn btn-gold" id="w-add">Watch</button>
@@ -1909,6 +1912,10 @@
         '<input class="w-spike" value="'+sv+'" placeholder="↑'+def+'" title="spike % — price jumps this far" style="width:48px;padding:6px 6px">'+
         '<button class="btn-ghost w-thresh" data-item="'+esc(w.item_name)+'" style="padding:5px 8px;font-size:12px">Set</button></div>';
       var removeBtn = '<button class="btn-x w-remove" title="Remove from watchlist" data-item="'+esc(w.item_name)+'" style="padding:5px 9px">✕</button>';
+      // Trade DMs: a Discord DM on every GE instant buy / sell of this item.
+      var tradeCell = '<div class="row" style="gap:4px;flex-wrap:nowrap">'+
+        '<button class="w-trade'+(w.trade_buys?' on':'')+'" data-side="buys" data-item="'+esc(w.item_name)+'" title="DM me every instant buy of this item">'+(w.trade_buys?'🟢':'⚪')+' Buys</button>'+
+        '<button class="w-trade'+(w.trade_sells?' on':'')+'" data-side="sells" data-item="'+esc(w.item_name)+'" title="DM me every instant sell of this item">'+(w.trade_sells?'🔴':'⚪')+' Sells</button></div>';
       if(mobile){
         return '<div class="mrow">'+
           '<div class="mtop"><span><b title="'+esc(w.item_name)+'">'+esc(w.alias||w.item_name)+'</b>'+tag+'</span>'+removeBtn+'</div>'+
@@ -1916,6 +1923,7 @@
           '<div class="mmid num" style="font-size:13px">'+move+' <span class="faint">move · '+vol+'</span></div>'+
           '<div class="mlab">Alert when ≥ profit / ROI</div>'+alertCell+
           '<div class="mlab">Crash / Spike %</div>'+threshCell+
+          '<div class="mlab">DM me each trade</div>'+tradeCell+
         '</div>';
       }
       return '<tr><td title="'+esc(w.item_name)+'"><b>'+esc(w.alias||w.item_name)+'</b>'+tag+'</td>'+
@@ -1925,10 +1933,11 @@
         '<td class="num faint">'+vol+'</td>'+
         '<td>'+alertCell+'</td>'+
         '<td>'+threshCell+'</td>'+
+        '<td>'+tradeCell+'</td>'+
         '<td style="text-align:right">'+removeBtn+'</td></tr>';
     }).join("");
     el.innerHTML = mobile ? body
-      : '<table><tr>'+wlTh("name","Item")+wlTh("sell","Buy → Sell")+wlTh("margin","Margin")+wlTh("move","Move")+wlTh("vol","Vol")+'<th>Alert when ≥</th><th title="DM me when the price jumps or drops at least this far">Crash / Spike %</th><th></th></tr>'+body+'</table>';
+      : '<table><tr>'+wlTh("name","Item")+wlTh("sell","Buy → Sell")+wlTh("margin","Margin")+wlTh("move","Move")+wlTh("vol","Vol")+'<th>Alert when ≥</th><th title="DM me when the price jumps or drops at least this far">Crash / Spike %</th><th title="A Discord DM on every GE instant buy / sell of the item">DM each trade</th><th></th></tr>'+body+'</table>';
     el.querySelectorAll(".w-remove").forEach(function(b){
       b.onclick = function(){
         api("/api/watchlist",{method:"DELETE",body:{item:b.getAttribute("data-item")}})
@@ -1956,6 +1965,23 @@
         if(s.key===key){ s.dir = -s.dir; } else { s.key = key; s.dir = (key==="name") ? 1 : -1; }
         window._wlSort = s;
         renderWatchlist(list);
+      };
+    });
+    el.querySelectorAll(".w-trade").forEach(function(b){
+      b.onclick = function(){
+        var side = b.getAttribute("data-side"), on = !b.classList.contains("on"), body = {item:b.getAttribute("data-item")};
+        body[side] = on;
+        b.disabled = true;
+        api("/api/watchlist/trades",{method:"POST",body:body})
+          .then(function(r){
+            var row = list.filter(function(w){ return w.item_name===r.item; })[0];
+            if(row){ row.trade_buys = r.buys; row.trade_sells = r.sells; }
+            setStatus($("#w-status"), on
+              ? "📣 I'll DM you every instant "+(side==="buys"?"buy":"sell")+" of "+r.item+" from now on."
+              : "Trade DMs for "+r.item+" "+(side==="buys"?"buys":"sells")+" off.", "ok");
+            renderWatchlist(list);
+          })
+          .catch(function(e){ b.disabled = false; setStatus($("#w-status"), e.message, "err"); });
       };
     });
     el.querySelectorAll(".w-thresh").forEach(function(b){
