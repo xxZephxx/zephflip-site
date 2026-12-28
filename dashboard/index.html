@@ -75,6 +75,15 @@
   .sact .btn-ghost{padding:5px 10px;font-size:13px;margin-right:6px}
   .sdone{flex:1;max-width:150px;background:transparent;border:1px solid var(--gold);color:var(--ink);border-radius:9px;padding:6px 10px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;font-size:12px;cursor:pointer}
   .sdone:hover{background:rgba(230,197,131,.12)}
+  /* Bulk tab */
+  .bkrow td{vertical-align:middle}
+  .bkname{display:flex;align-items:center;gap:8px;min-width:0}
+  .bkage{display:block;font-size:11px;color:var(--faint)}
+  .bk-sort{cursor:pointer;user-select:none;white-space:nowrap}
+  .bkchip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px 3px 6px}
+  .bkpic,.bkemo{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px}
+  .bkchip .sicon{width:22px;height:22px;object-fit:contain;margin:0}
+  #bk-q{flex:1;min-width:160px;max-width:280px}
   /* Assembly cards */
   .acard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;background:var(--panel2)}
   .acard.open{border-color:var(--gold)}
@@ -287,6 +296,7 @@
   <div class="tabs" role="tablist">
     <button class="tab active" id="tab-btn-trade" role="tab" aria-selected="true">🎰 Trading desk</button>
     <button class="tab" id="tab-btn-assembly" role="tab" aria-selected="false">🔨 Assembly</button>
+    <button class="tab" id="tab-btn-bulk" role="tab" aria-selected="false">📦 Bulk</button>
     <button class="tab" id="tab-btn-stats" role="tab" aria-selected="false">📈 Performance</button>
     <button class="tab" id="tab-btn-drops" role="tab" aria-selected="false">🎁 Drops</button>
     <button class="tab" id="tab-btn-reports" role="tab" aria-selected="false">🗑️ My reports</button>
@@ -419,6 +429,22 @@
 
   </div><!-- /#tab-assembly -->
 
+  <div id="tab-bulk" class="hidden">
+
+  <div class="card">
+    <div class="sec-title">📦 Bulk skilling supplies</div>
+    <div class="faint" style="font-size:12px;margin:-4px 0 10px">Everything a skill burns through, priced live: the last buy and sell, profit each and for buying the full buy limit after the 2% GE tax, and trades over the last 12 hours. Handy for Double XP. Bought at the last instant-sell, sold at the last instant-buy. Same groups as <b>$$herbs</b>, <b>$$super sets</b> and <b>$$arch mats</b> in Discord.</div>
+    <div class="row" id="bk-groups" style="gap:6px;flex-wrap:wrap"></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+      <input id="bk-q" placeholder="Filter this group…" autocomplete="off">
+      <span class="faint" id="bk-head">Loading…</span>
+      <button class="btn btn-ghost" id="bk-refresh" style="margin-left:auto">↻ Refresh</button>
+    </div>
+    <div id="bk-list" style="margin-top:10px;overflow-x:auto"></div>
+  </div>
+
+  </div><!-- /#tab-bulk -->
+
   <div id="tab-drops" class="hidden">
 
   <div class="card">
@@ -470,6 +496,7 @@
         was = now;
         if(window._lastSlotsPayload) renderSlots(window._lastSlotsPayload);
         if(window._watchRows) renderWatchlist(window._watchRows);
+        if(typeof BK !== "undefined" && BK.rows) renderBulk();
         if(window._lastGrades && $("#g-results")) $("#g-results").innerHTML = matchList(window._lastGrades, "/h");
       }, 150);
     });
@@ -1027,10 +1054,121 @@
     renderAssembly(); }; });
   $("#asm-refresh").onclick = loadAssembly;
 
+  // ---- Bulk: skilling supplies by group, live, for Double XP ----
+  var BK = { group: null, rows: null, payload: null, q: "", sort: { key: "limit_profit", dir: -1 } };
+  try { BK.group = localStorage.getItem("zf_bulk_group") || null; } catch(e){}
+  function loadBulk(quiet){
+    if(!quiet) $("#bk-head").textContent = "Pricing the group…";
+    return api("/api/bulk"+(BK.group ? "?group="+encodeURIComponent(BK.group) : "")).then(function(p){
+      BK.payload = p; BK.rows = p.rows||[]; BK.group = p.group;
+      try { localStorage.setItem("zf_bulk_group", p.group); } catch(e){}
+      renderBulkGroups(); renderBulk();
+    }).catch(function(e){
+      // A group that no longer exists: fall back to the first one.
+      if(BK.group && /no bulk group/.test(e.message||"")){ BK.group = null; return loadBulk(quiet); }
+      if(!quiet) $("#bk-head").textContent = e.message;
+    });
+  }
+  // A chip picture that won't load: try the GE sprite, then show the emoji.
+  window.bkPicFallback = function(img){
+    var next = img.getAttribute("data-next");
+    if(next){ img.removeAttribute("data-next"); img.src = next; return; }
+    img.style.display = "none";
+    var emo = img.parentNode && img.parentNode.querySelector(".bkemo");
+    if(emo) emo.hidden = false;
+  };
+  function renderBulkGroups(){
+    var p = BK.payload; if(!p) return;
+    $("#bk-groups").innerHTML = (p.groups||[]).map(function(g){
+      // The group's RuneScape picture (its stand-in item), the emoji if none loads.
+      var pic = g.icon_name
+        ? '<span class="bkpic">'+itemIcon(g.icon_item_id, g.icon_name).replace('onerror="iconFallback(this)"', 'onerror="bkPicFallback(this)"')+'<span class="bkemo" hidden>'+esc(g.emoji)+'</span></span>'
+        : '<span class="bkemo">'+esc(g.emoji)+'</span>';
+      return '<button class="wchip bkchip'+(g.slug===p.group?" on":"")+'" data-bkg="'+esc(g.slug)+'" title="'+esc(g.skill)+' · '+esc(g.search)+' in Discord">'+pic+esc(g.name)+'</button>';
+    }).join("");
+    $("#bk-groups").querySelectorAll("[data-bkg]").forEach(function(b){
+      b.onclick = function(){ BK.group = b.getAttribute("data-bkg"); BK.rows = null; renderBulkGroups(); loadBulk(); };
+    });
+  }
+  function bkValue(r, key){
+    if(key==="name") return r.name.toLowerCase();
+    if(key==="buy") return r.last_sell==null ? -1 : r.last_sell;
+    if(key==="sell") return r.last_buy==null ? -1 : r.last_buy;
+    if(key==="each") return r.profit_each==null ? -Infinity : r.profit_each;
+    if(key==="limit_profit") return r.profit_at_limit==null ? -Infinity : r.profit_at_limit;
+    if(key==="limit") return r.buy_limit||0;
+    if(key==="vol") return r.volume==null ? -1 : r.volume;
+    return 0;
+  }
+  function bkTh(key, label, title){
+    var arrow = BK.sort.key===key ? (BK.sort.dir<0?" ▼":" ▲") : "";
+    return '<th class="bk-sort" data-bks="'+key+'"'+(title?' title="'+esc(title)+'"':'')+'>'+label+arrow+'</th>';
+  }
+  function renderBulk(){
+    if(!BK.rows) return;
+    var p = BK.payload||{}, hours = p.volume_hours;
+    function sg(n){ return n==null ? '<span class="faint">—</span>' : '<span class="num '+(n>=0?"profit":"loss")+'">'+(n>=0?"+":"−")+gp(Math.abs(n))+'</span>'; }
+    function price(n, at){ return n==null ? '<span class="faint">—</span>' : '<span class="num">'+gp(n)+'</span>'+(at?'<span class="bkage">'+timeAgo(at)+'</span>':''); }
+    var q = BK.q.trim().toLowerCase();
+    var rows = BK.rows.filter(function(r){ return !q || r.name.toLowerCase().indexOf(q) >= 0; });
+    var key = BK.sort.key, dir = BK.sort.dir;
+    rows = rows.slice().sort(function(a, b){
+      var x = bkValue(a, key), y = bkValue(b, key);
+      if(typeof x==="string") return dir*x.localeCompare(y);
+      return dir*(x-y);
+    });
+    var good = rows.filter(function(r){ return (r.profit_at_limit||0) > 0; }).length;
+    $("#bk-head").innerHTML = '<b>'+good+'</b> of '+rows.length+' profitable at the buy limit · updated '+
+      new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"})+(hours ? ' · '+hours+'h volume' : '');
+    if(!rows.length){ $("#bk-list").innerHTML = '<div class="faint">No items match.</div>'; return; }
+    if(isMobile()){
+      $("#bk-list").innerHTML = rows.map(function(r){
+        return '<div class="acard"><div class="atop" style="cursor:default">'+itemIcon(r.item_id, r.name)+
+          '<div class="aname"><b>'+esc(r.name)+'</b><div class="faint">'+(r.buy_limit?'limit '+gp(r.buy_limit):'no buy limit')+
+          (r.volume!=null&&hours?' · '+hours+'h vol '+gp(r.volume):'')+'</div></div>'+
+          '<div class="amargin">'+sg(r.profit_at_limit)+'</div></div>'+
+          '<div class="aparts" style="margin-top:8px">'+
+          '<div class="apart"><span>Buy (last sell)</span><span>'+price(r.last_sell, r.last_sell_at)+'</span></div>'+
+          '<div class="apart"><span>Sell (last buy)</span><span>'+price(r.last_buy, r.last_buy_at)+'</span></div>'+
+          '<div class="apart"><span>Profit each</span>'+sg(r.profit_each)+'</div>'+
+          (r.cost_at_limit!=null?'<div class="apart"><span>Full limit costs</span><span class="num">'+gp(r.cost_at_limit)+'</span></div>':'')+
+          '</div></div>';
+      }).join("");
+      return;
+    }
+    $("#bk-list").innerHTML = '<table><tr>'+bkTh("name","Item")+bkTh("buy","Buy","Last instant-sell: what you pay")+
+      bkTh("sell","Sell","Last instant-buy: what you sell for")+bkTh("each","Profit each","After the 2% GE tax")+
+      bkTh("limit_profit","At buy limit","Profit for buying the whole buy limit, after tax")+bkTh("limit","Limit")+
+      bkTh("vol",(hours||12)+"h vol","Trades over the last "+(hours||12)+" hours")+'</tr>'+
+      rows.map(function(r){
+        return '<tr class="bkrow"><td><span class="bkname">'+itemIcon(r.item_id, r.name)+'<b>'+esc(r.name)+'</b></span></td>'+
+          '<td>'+price(r.last_sell, r.last_sell_at)+'</td><td>'+price(r.last_buy, r.last_buy_at)+'</td>'+
+          '<td>'+sg(r.profit_each)+'</td>'+
+          '<td>'+sg(r.profit_at_limit)+(r.cost_at_limit!=null?'<span class="bkage">costs '+gpApprox(r.cost_at_limit)+'</span>':'')+'</td>'+
+          '<td class="num faint">'+(r.buy_limit?gp(r.buy_limit):'—')+'</td>'+
+          '<td class="num faint">'+(r.volume==null?'—':gp(r.volume))+'</td></tr>';
+      }).join("")+'</table>';
+    $("#bk-list").querySelectorAll("[data-bks]").forEach(function(th){
+      th.onclick = function(){
+        var k = th.getAttribute("data-bks");
+        BK.sort = { key: k, dir: BK.sort.key===k ? -BK.sort.dir : (k==="name" ? 1 : -1) };
+        renderBulk();
+      };
+    });
+  }
+  $("#bk-q").oninput = function(){ BK.q = this.value; renderBulk(); };
+  $("#bk-refresh").onclick = function(){ loadBulk(); };
+  // A running list: re-price the open group every 60s while the tab is shown.
+  setInterval(function(){
+    if(document.hidden || !token() || !BK.rows) return;
+    if($("#tab-bulk").classList.contains("hidden")) return;
+    loadBulk(true);
+  }, 60000);
+
   // Tabs: the active trading desk, the stats/performance view, and the
   // member's own reports (delete mistakes).
   (function(){
-    var TABS = ["trade", "assembly", "stats", "drops", "reports"];
+    var TABS = ["trade", "assembly", "bulk", "stats", "drops", "reports"];
     function show(which){
       if(TABS.indexOf(which) < 0) which = "trade";
       TABS.forEach(function(t){
@@ -1042,6 +1180,7 @@
       try { localStorage.setItem("zf_tab", which); } catch(e){}
       // Price the recipes the first time the tab opens (it's a bulk fetch).
       if(which === "assembly" && !ASM.rows && token()) loadAssembly();
+      if(which === "bulk" && !BK.rows && token()) loadBulk();
       if(which === "drops" && !DR.loaded && token()) loadDrops(true);
     }
     TABS.forEach(function(t){ $("#tab-btn-"+t).onclick = function(){ show(t); }; });
