@@ -80,6 +80,9 @@
   .bkname{display:flex;align-items:center;gap:8px;min-width:0}
   .bkage{display:block;font-size:11px;color:var(--faint)}
   .bk-sort{cursor:pointer;user-select:none;white-space:nowrap}
+  .bkchip{display:inline-flex;align-items:center;gap:6px;padding:3px 11px 3px 6px}
+  .bkpic,.bkemo{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px}
+  .bkchip .sicon{width:22px;height:22px;object-fit:contain;margin:0}
   #bk-q{flex:1;min-width:160px;max-width:280px}
   /* Assembly cards */
   .acard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;background:var(--panel2)}
@@ -1066,10 +1069,22 @@
       if(!quiet) $("#bk-head").textContent = e.message;
     });
   }
+  // A chip picture that won't load: try the GE sprite, then show the emoji.
+  window.bkPicFallback = function(img){
+    var next = img.getAttribute("data-next");
+    if(next){ img.removeAttribute("data-next"); img.src = next; return; }
+    img.style.display = "none";
+    var emo = img.parentNode && img.parentNode.querySelector(".bkemo");
+    if(emo) emo.hidden = false;
+  };
   function renderBulkGroups(){
     var p = BK.payload; if(!p) return;
     $("#bk-groups").innerHTML = (p.groups||[]).map(function(g){
-      return '<button class="wchip'+(g.slug===p.group?" on":"")+'" data-bkg="'+esc(g.slug)+'" title="'+esc(g.skill)+' · '+esc(g.search)+' in Discord">'+esc(g.emoji+" "+g.name)+'</button>';
+      // The group's RuneScape picture (its stand-in item), the emoji if none loads.
+      var pic = g.icon_name
+        ? '<span class="bkpic">'+itemIcon(g.icon_item_id, g.icon_name).replace('onerror="iconFallback(this)"', 'onerror="bkPicFallback(this)"')+'<span class="bkemo" hidden>'+esc(g.emoji)+'</span></span>'
+        : '<span class="bkemo">'+esc(g.emoji)+'</span>';
+      return '<button class="wchip bkchip'+(g.slug===p.group?" on":"")+'" data-bkg="'+esc(g.slug)+'" title="'+esc(g.skill)+' · '+esc(g.search)+' in Discord">'+pic+esc(g.name)+'</button>';
     }).join("");
     $("#bk-groups").querySelectorAll("[data-bkg]").forEach(function(b){
       b.onclick = function(){ BK.group = b.getAttribute("data-bkg"); BK.rows = null; renderBulkGroups(); loadBulk(); };
