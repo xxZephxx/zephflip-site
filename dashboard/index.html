@@ -640,7 +640,7 @@
       '<div class="fd-row"><input id="fd-qty" inputmode="numeric" value="'+max+'"><span class="fd-of">of '+gp(max)+'</span>'+
       '<button type="button" class="btn-ghost" id="fd-all">All</button></div>'+
       '<label class="ao-lab" for="fd-price" style="margin-top:12px">Price each — your listed '+(sell?"sell":"buy")+' offer</label>'+
-      '<div class="fd-row"><input id="fd-price" value="'+gpInput(offer)+'"></div>'+
+      '<div class="fd-row"><input id="fd-price" value="'+gpExact(offer)+'"></div>'+
       '<div class="fd-sum num" id="fd-sum"></div>'+
       '<button class="btn btn-gold fd-go" id="fd-go">Report</button>';
     $("#fd-qty").oninput = fillSummary; $("#fd-price").oninput = fillSummary;
@@ -782,12 +782,12 @@
     $("#ao-price-lab").textContent = buy ? "Buy price (each)" : "Sell price (each)";
     if(AO.edit){
       // Editing: start from the offer as it stands, not the live price.
-      $("#ao-price").value = gpInput(AO.edit.price);
+      $("#ao-price").value = gpExact(AO.edit.price);
       $("#ao-qty-lab").textContent = buy ? "Still to buy" : "Still listed";
       $("#ao-hint").textContent = "Your current price. "+(AO.edit.done ? AO.edit.done+" already "+(buy?"bought":"sold")+" — they stay recorded. " : "")+"Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
       $("#ao-place").textContent = "Update offer in slot "+AO.slot;
     } else {
-      $("#ao-price").value = gpInput(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
+      $("#ao-price").value = gpExact(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
       $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
       $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
     }
@@ -842,7 +842,7 @@
               ? '<input class="ao-pname" data-ao-pname="'+i+'" placeholder="Part name" value="'+esc(p.name||"")+'">'
               : '<span class="ao-pname" title="'+esc(p.name)+'">'+esc(p.name)+'</span>')+
             '<input class="num" data-ao-pqty="'+i+'" inputmode="numeric" autocomplete="off" value="'+esc(String(p.qty))+'">'+
-            '<input class="num" data-ao-pprice="'+i+'" inputmode="decimal" autocomplete="off" value="'+esc(typeof p.price==="number"?gpInput(p.price):(p.price||""))+'" placeholder="e.g. 731m">'+
+            '<input class="num" data-ao-pprice="'+i+'" inputmode="decimal" autocomplete="off" value="'+esc(typeof p.price==="number"?gpExact(p.price):(p.price||""))+'" placeholder="e.g. 731m">'+
             '<button type="button" class="ao-pdel" data-ao-pdel="'+i+'" title="Remove this part" aria-label="Remove '+esc(p.name||"part")+'">✕</button></div>';
         }).join("")+
         (AO.parts.length ? '' : '<div class="faint ao-pnote">'+(r ? 'No parts left — add one, or reset to the recipe.' : 'No recipe on file — add the parts you used.')+'</div>')+
@@ -885,7 +885,7 @@
     });
     ok = ok && (AO.parts||[]).length>0;
     $("#ao-ptotal").textContent = ok ? gp(total) : "—";
-    if(ok) $("#ao-price").value = gpInput(total);
+    if(ok) $("#ao-price").value = gpExact(total);
     var d = AO.item || {}, m = $("#ao-pmargin");
     if(ok && d.instant_buy){
       var net = d.instant_buy - Math.floor(d.instant_buy*2/100) - total;
@@ -2297,6 +2297,16 @@
     if(n<1e3) return n+"gp";
     var unit = n>=1e12 ? ["t",1e12] : n>=1e9 ? ["b",1e9] : n>=1e6 ? ["m",1e6] : ["k",1e3];
     if(n % (unit[1]/1e3) === 0) return (n/unit[1]).toFixed(3).replace(/\.?0+$/,"")+unit[0];
+    return n.toLocaleString("en-US");
+  }
+  // A price written back into an offer box: always the full amount in comma
+  // groups (14,480 / 192,500,000), never 14.48k, so it is easy to edit a digit.
+  // Under 1k it keeps "gp": a bare 450 means 450m.
+  function gpExact(n){
+    if(n==null||n==="") return "";
+    n = Math.round(Number(n));
+    if(!isFinite(n) || n<0) return "";
+    if(n<1e3) return n+"gp";
     return n.toLocaleString("en-US");
   }
 
