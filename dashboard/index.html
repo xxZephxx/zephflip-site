@@ -157,6 +157,9 @@
   .fd-row input{flex:1;min-width:0;margin:0}
   .fd-of{color:var(--muted);font-size:14px;white-space:nowrap}
   .fd-sum{margin-top:12px;font-size:13px;color:var(--muted);line-height:1.5}
+  .ao-reads{font-size:12px;margin-top:6px;color:var(--muted)}
+  .ao-reads b{color:var(--ink)}
+  .ao-reads.warn,.ao-reads.warn b{color:var(--loss)}
   .fd-go{width:100%;margin-top:12px}
   .bshort{display:none}
   /* Phones: two slot cards per row, compact. */
@@ -751,6 +754,7 @@
           '<label><span class="ao-lab" id="ao-price-lab">Price (each)</span><input id="ao-price" autocomplete="off" inputmode="decimal"></label>'+
           '<label><span class="ao-lab" id="ao-qty-lab">Quantity</span><input id="ao-qty" autocomplete="off" inputmode="numeric" value="'+esc(String(AO.qty||1))+'"></label>'+
         '</div>'+
+        '<div class="ao-reads" id="ao-reads" aria-live="polite"></div>'+
         '<div id="ao-slotwrap">'+(AO.slot ? '' : slotPicker())+'</div>'+
         '<div class="faint" id="ao-hint" style="font-size:12px;margin-top:4px"></div>'+
         '<button class="btn" id="ao-place" style="margin-top:10px;width:100%"></button>';
@@ -768,6 +772,7 @@
         };
       });
       setAddOfferSide(AO.side);
+      $("#ao-price").oninput = showPriceReads;
       $("#ao-place").onclick = placeAddOffer;
     }).catch(function(e){ $("#ao-item").innerHTML = '<div class="faint">'+esc(e.message)+'</div>'; });
   }
@@ -783,11 +788,13 @@
     if(AO.edit){
       // Editing: start from the offer as it stands, not the live price.
       $("#ao-price").value = gpExact(AO.edit.price);
+      setTimeout(showPriceReads, 0);
       $("#ao-qty-lab").textContent = buy ? "Still to buy" : "Still listed";
       $("#ao-hint").textContent = "Your current price. "+(AO.edit.done ? AO.edit.done+" already "+(buy?"bought":"sold")+" — they stay recorded. " : "")+"Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
       $("#ao-place").textContent = "Update offer in slot "+AO.slot;
     } else {
       $("#ao-price").value = gpExact(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
+      setTimeout(showPriceReads, 0);
       $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
       $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
     }
@@ -899,12 +906,43 @@
       return '<option value="'+esc(String(x.slot))+'">'+esc((x.account||"Account")+" · slot "+x.slot)+'</option>';
     }).join("")+'</select></label>';
   }
+  // The price an offer box will save. Bare numbers mean millions, so "15498"
+  // reads as 15,498m — but like Hermes, a number 50x+ off the live market that
+  // lands within 35% of it at 1k/1m/1b is taken as that ("15498" → 15,498).
+  function offerPrice(raw){
+    var p = parseGp(raw), d = AO.item || {};
+    var market = d.instant_buy || d.instant_sell || 0;
+    var out = { price: p, fixed: false, far: false, market: market };
+    if(isNaN(p) || p<=0 || !market) return out;
+    var tooHigh = p >= market*50, tooLow = p*50 <= market;
+    if(!tooHigh && !tooLow) return out;
+    var best = null;
+    [1e3,1e6,1e9].forEach(function(s){
+      var c = Math.round(tooHigh ? p/s : p*s);
+      if(c>0 && Math.abs(c-market) <= market*0.35 && (best===null || Math.abs(c-market) < Math.abs(best-market))) best = c;
+    });
+    if(best!==null){ out.price = best; out.fixed = true; } else out.far = true;
+    return out;
+  }
+  // Under the price box: the price exactly as it will be saved, so a typo
+  // can't slip through unseen.
+  function showPriceReads(){
+    var el = $("#ao-reads"); if(!el) return;
+    var raw = $("#ao-price").value, r = offerPrice(raw);
+    el.classList.toggle("warn", !!r.far);
+    if(!String(raw).trim() || isNaN(r.price) || r.price<=0){ el.textContent = ""; return; }
+    el.innerHTML = "Saves as <b>"+gp(r.price)+" gp</b>"
+      + (r.fixed ? " — "+esc(String(raw).trim())+" alone would be "+gp(parseGp(raw))+", so it's matched to the "+gp(r.market)+" market."
+        : r.far ? " — far from the "+gp(r.market)+" market. Check the price." : "");
+  }
+
   function placeAddOffer(){
     if(!AO.item || AO._busy) return;
     var asm = AO.type==="assembly" && AO.side==="buy" && !AO.edit;
     var slot = AO.slot || ($("#ao-slot") && $("#ao-slot").value);
     if(!slot && !asm){ setStatus($("#ao-status"),"No empty slot to put it in — clear one first.","err"); return; }
-    var price = parseGp($("#ao-price").value), qty = parseInt($("#ao-qty").value||"1", 10);
+    var asmPrice = asm ? parseGp($("#ao-price").value) : NaN;  // a parts cost is below market on purpose
+    var price = asm ? asmPrice : offerPrice($("#ao-price").value).price, qty = parseInt($("#ao-qty").value||"1", 10);
     if(isNaN(price) || price<=0){ setStatus($("#ao-status"),"Couldn't read the price — use e.g. 192.5 (millions), 2.1b, or 7,000 for exact gp.","err"); return; }
     if(!(qty>0)){ setStatus($("#ao-status"),"Quantity must be 1 or more.","err"); return; }
     AO._busy = true; $("#ao-place").disabled = true; setStatus($("#ao-status"), AO.edit ? "Updating…" : "Placing…");
