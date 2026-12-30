@@ -68,7 +68,7 @@
   .sname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sicon{width:28px;height:28px;object-fit:contain;flex:none;image-rendering:pixelated}
   .sprice{font-size:17px}
-  .slive{font-size:13px} .slive span:first-child{color:var(--gold)} .slive span:last-child{color:var(--loss);margin-left:6px}
+  .slive{font-size:13px} .slive span:first-child{color:var(--loss)} .slive span:last-child{color:var(--gold);margin-left:6px}
   .slines{font-size:13px;line-height:1.45}
   .stags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;color:var(--faint)}
   .sact{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
@@ -729,17 +729,17 @@
         '<div class="ao-head">'+itemIcon(d.item_id, d.item)+'<div><b>'+esc(d.item)+'</b>'+
           (d.market?'<div class="faint">'+esc(d.market)+(d.buy_limit?' · buy limit '+gp(d.buy_limit):'')+'</div>':'')+'</div></div>'+
         '<div class="ao-grid">'+
-          '<div><div class="ao-lab">Instant buy</div><div class="num">'+(d.instant_buy!=null?gp(d.instant_buy):"—")+'</div></div>'+
           '<div><div class="ao-lab">Instant sell</div><div class="num">'+(d.instant_sell!=null?gp(d.instant_sell):"—")+'</div></div>'+
+          '<div><div class="ao-lab">Instant buy</div><div class="num">'+(d.instant_buy!=null?gp(d.instant_buy):"—")+'</div></div>'+
           '<div><div class="ao-lab">Margin after tax</div><div class="num '+((d.margin||0)>=0?"profit":"loss")+'">'+(d.margin!=null?(d.margin>=0?"+":"")+gp(d.margin):"—")+'</div></div>'+
         '</div>'+
         '<div class="ao-cols">'+
-          '<div><div class="ao-lab">Last '+buys.length+' buys</div>'+trades(buys,"")+
-            (ab!=null?'<div class="ao-trade ao-avg"><span>Average</span><span class="num">'+gp(ab)+'</span></div>':'')+'</div>'+
           '<div><div class="ao-lab">Last '+sells.length+' sells</div>'+trades(sells,"")+
             (as!=null?'<div class="ao-trade ao-avg"><span>Average</span><span class="num">'+gp(as)+'</span></div>':'')+'</div>'+
+          '<div><div class="ao-lab">Last '+buys.length+' buys</div>'+trades(buys,"")+
+            (ab!=null?'<div class="ao-trade ao-avg"><span>Average</span><span class="num">'+gp(ab)+'</span></div>':'')+'</div>'+
         '</div>'+
-        ((d.avg_buy_24h||d.avg_sell_24h)?'<div class="faint ao-24">24h average · buy '+(d.avg_buy_24h?gp(d.avg_buy_24h):"—")+' · sell '+(d.avg_sell_24h?gp(d.avg_sell_24h):"—")+'</div>':'')+
+        ((d.avg_buy_24h||d.avg_sell_24h)?'<div class="faint ao-24">24h average · sell '+(d.avg_sell_24h?gp(d.avg_sell_24h):"—")+' · buy '+(d.avg_buy_24h?gp(d.avg_buy_24h):"—")+'</div>':'')+
         '<div class="ao-side'+(AO.edit?' hidden':'')+'" role="tablist">'+
           '<button class="ao-sidebtn" data-ao-side="buy">Buy offer</button>'+
           '<button class="ao-sidebtn" data-ao-side="sell">Sell offer</button>'+
@@ -1373,8 +1373,8 @@
   function recentBlock(d){
     if(!d.recent_buys && !d.recent_sells) return "";
     return '<div style="display:flex;gap:24px;margin-top:10px">'+
-      '<div><div class="faint" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px">Last 3 instant buys</div>'+tradeList(d.recent_buys)+'</div>'+
       '<div><div class="faint" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px">Last 3 instant sells</div>'+tradeList(d.recent_sells)+'</div>'+
+      '<div><div class="faint" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px">Last 3 instant buys</div>'+tradeList(d.recent_buys)+'</div>'+
     '</div>';
   }
   function marketPill(d){
@@ -1903,7 +1903,7 @@
       var price = x.stage==="bought" ? (x.cost||0) : (x.offer_price||0);
       var priceLine = (shown>1 ? gp(shown)+' × ' : '')+'<b>'+gp(price)+'</b>'+(x.stage==="bought"?' <span class="faint">cost</span>':'');
       var live = (c.instant_buy!=null)
-        ? '<div class="slive num"><span title="Instant buy (what buyers are paying)">'+gpApprox(c.instant_buy)+'</span> <span title="Instant sell (what sellers are getting)">'+gpApprox(c.instant_sell)+'</span></div>' : '';
+        ? '<div class="slive num"><span title="Instant sell (what sellers are getting)">'+gpApprox(c.instant_sell)+'</span> <span title="Instant buy (what buyers are paying)">'+gpApprox(c.instant_buy)+'</span></div>' : '';
       var lines = [];
       if(c.break_even) lines.push('<div class="faint">Break-even sell '+gp(c.break_even)+(x.stage==="buying"&&c.break_even_pct!=null?' ('+pct(c.break_even_pct)+')':'')+'</div>');
       if(c.profit_at_offer!=null) lines.push('<div class="'+cls(c.profit_at_offer)+'">'+sgn(c.profit_at_offer_total)+' after tax at your price</div>');
