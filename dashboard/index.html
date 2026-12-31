@@ -787,15 +787,15 @@
     $("#ao-price-lab").textContent = buy ? "Buy price (each)" : "Sell price (each)";
     if(AO.edit){
       // Editing: start from the offer as it stands, not the live price.
-      $("#ao-price").value = gpExact(AO.edit.price);
+      $("#ao-price").value = gpExact(AO.edit.price, true);
       setTimeout(showPriceReads, 0);
       $("#ao-qty-lab").textContent = buy ? "Still to buy" : "Still listed";
-      $("#ao-hint").textContent = "Your current price. "+(AO.edit.done ? AO.edit.done+" already "+(buy?"bought":"sold")+" — they stay recorded. " : "")+"Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
+      $("#ao-hint").textContent = "Your current price. "+(AO.edit.done ? AO.edit.done+" already "+(buy?"bought":"sold")+" — they stay recorded. " : "")+"Just type the number: it's read next to the market price (155 on a 700 gp item is 155 gp, 192.5 on a 190m item is 192.5m). Add k, m or b to force a unit.";
       $("#ao-place").textContent = "Update offer in slot "+AO.slot;
     } else {
-      $("#ao-price").value = gpExact(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""));
+      $("#ao-price").value = gpExact(buy ? (d.instant_sell||d.instant_buy||"") : (d.instant_buy||d.instant_sell||""), true);
       setTimeout(showPriceReads, 0);
-      $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
+      $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Just type the number: it's read next to the market price (155 on a 700 gp item is 155 gp, 192.5 on a 190m item is 192.5m). Add k, m or b to force a unit.";
       $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
     }
     setAddOfferType();
@@ -822,7 +822,7 @@
       var buy = AO.side==="buy";
       $("#ao-price-lab").textContent = buy ? "Buy price (each)" : "Sell price (each)";
       $("#ao-qty-lab").textContent = "Quantity";
-      $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Type 192.5 for 192.5m, 2.1b, or exact gp like 7,000.";
+      $("#ao-hint").textContent = "Pre-filled with the current "+(buy?"instant-sell":"instant-buy")+" price. Just type the number: it's read next to the market price (155 on a 700 gp item is 155 gp, 192.5 on a 190m item is 192.5m). Add k, m or b to force a unit.";
       $("#ao-place").textContent = AO.slot ? "Place "+(buy?"buy":"sell")+" offer in slot "+AO.slot : "Place "+(buy?"buy":"sell")+" offer";
     }
   }
@@ -906,13 +906,36 @@
       return '<option value="'+esc(String(x.slot))+'">'+esc((x.account||"Account")+" · slot "+x.slot)+'</option>';
     }).join("")+'</select></label>';
   }
-  // The price an offer box will save. Bare numbers mean millions, so "15498"
-  // reads as 15,498m — but like Hermes, a number 50x+ off the live market that
-  // lands within 35% of it at 1k/1m/1b is taken as that ("15498" → 15,498).
+  // A bare number (no k/m/b, no commas) in an offer box is read next to the
+  // live market: whichever of gp, k, m or b lands closest to it. So "155" on a
+  // 700 gp item is 155 gp, "192.5" on a 190m item is 192.5m and "2.1" on a 2b
+  // item is 2.1b, with no unit to type (a phone's number pad has no letters).
+  // NaN when the box holds anything else or there's no market to read against.
+  function marketRead(raw, market){
+    var v = String(raw==null?"":raw).trim();
+    if(!market || !/^\d+(\.\d+)?$/.test(v)) return NaN;
+    var n = parseFloat(v), best = NaN, gap = Infinity;
+    [1,1e3,1e6,1e9].forEach(function(s){
+      var c = Math.round(n*s);
+      if(c < 1) return;
+      var g = Math.abs(Math.log(c/market));
+      if(g < gap){ gap = g; best = c; }
+    });
+    return best;
+  }
+  // The price an offer box will save. A bare number is read next to the market
+  // (marketRead). With a unit typed, like Hermes, a price 50x+ off the live
+  // market that lands within 35% of it at 1k/1m/1b is taken as that.
   function offerPrice(raw){
     var p = parseGp(raw), d = AO.item || {};
     var market = d.instant_buy || d.instant_sell || 0;
     var out = { price: p, fixed: false, far: false, market: market };
+    var read = marketRead(raw, market);
+    if(!isNaN(read)){
+      out.price = read;
+      out.far = read >= market*50 || read*50 <= market;
+      return out;
+    }
     if(isNaN(p) || p<=0 || !market) return out;
     var tooHigh = p >= market*50, tooLow = p*50 <= market;
     if(!tooHigh && !tooLow) return out;
@@ -2339,12 +2362,13 @@
   }
   // A price written back into an offer box: always the full amount in comma
   // groups (14,480 / 192,500,000), never 14.48k, so it is easy to edit a digit.
-  // Under 1k it keeps "gp": a bare 450 means 450m.
-  function gpExact(n){
+  // Under 1k it keeps "gp" (a bare 450 means 450m elsewhere), unless ``bare``:
+  // the add-offer price box reads a bare number next to the market.
+  function gpExact(n, bare){
     if(n==null||n==="") return "";
     n = Math.round(Number(n));
     if(!isFinite(n) || n<0) return "";
-    if(n<1e3) return n+"gp";
+    if(n<1e3) return bare ? String(n) : n+"gp";
     return n.toLocaleString("en-US");
   }
 
