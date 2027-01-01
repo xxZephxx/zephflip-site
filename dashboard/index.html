@@ -1384,35 +1384,73 @@
     };
   }
 
+  // Each recent trade: time, price and (like the Discord card) the qty traded
+  // on that side in the trade's 5-minute window, when the Wiki has it.
   function tradeList(rows){
     if(!rows || !rows.length) return '<div class="num faint" style="font-size:12px">collecting…</div>';
     return rows.map(function(r){
       var iso = String(r.at||"").replace(" ","T");
       if(iso && !/Z|[+-]\d\d:?\d\d$/.test(iso)) iso += "Z";
       var t = new Date(iso), hh = isNaN(t.getTime()) ? "" : t.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
-      return '<div class="num" style="font-size:12px">'+(hh?'<span class="faint">'+hh+'</span> ':'')+'<b>'+gp(r.price)+'</b></div>';
+      return '<div class="num" style="font-size:12px">'+(hh?'<span class="faint">'+hh+'</span> ':'')+'<b>'+gp(r.price)+'</b>'+
+        (r.qty?' <span class="faint">· qty</span> <b>'+gp(r.qty)+'</b>':'')+'</div>';
     }).join("");
   }
   function recentBlock(d){
     if(!d.recent_buys && !d.recent_sells) return "";
-    return '<div style="display:flex;gap:24px;margin-top:10px">'+
-      '<div><div class="faint" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px">Last 3 instant sells</div>'+tradeList(d.recent_sells)+'</div>'+
-      '<div><div class="faint" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px">Last 3 instant buys</div>'+tradeList(d.recent_buys)+'</div>'+
+    var lab = 'class="faint" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px"';
+    return '<div style="display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:10px">'+
+      '<div><div '+lab+'>Last '+(d.recent_sells||[]).length+' insta sells</div>'+tradeList(d.recent_sells)+'</div>'+
+      '<div><div '+lab+'>Last '+(d.recent_buys||[]).length+' insta buys</div>'+tradeList(d.recent_buys)+'</div>'+
     '</div>';
   }
   function marketPill(d){
     return d && d.market ? ' <span class="pill" style="color:var(--amethyst)">'+esc(d.market)+'</span>' : '';
   }
+  function signedGp(n){ return (n>=0?"+":"−")+gp(Math.abs(n)); }
+  function pctText(v){
+    if(v==null) return '<span class="faint">collecting</span>';
+    return '<b class="'+(v>=0?"profit":"loss")+'">'+(v>=0?"+":"")+v.toFixed(2)+'%</b>';
+  }
+  // The item check, with what the Discord price card shows: prices, tax, net
+  // and ROI; trends; the typical margin; the last trades with qty; last-hour
+  // volume; market confidence and the ZephScore / buy-limit potential.
   function quoteCard(d){
     if(!d || !d.complete){ return '<div class="faint" style="margin-top:8px">'+esc((d&&d.item)||"item")+marketPill(d)+' — live price unavailable right now.'+recentBlock(d||{})+'</div>'; }
-    return '<div style="background:var(--panel2);border-radius:10px;padding:12px 14px;margin-top:8px">'+
+    var line = 'class="num" style="margin-top:8px;font-size:13px;white-space:normal;overflow-wrap:anywhere"';
+    var html = '<div style="background:var(--panel2);border-radius:10px;padding:12px 14px;margin-top:8px">'+
       '<div style="font-weight:700;font-size:16px">'+esc(d.item)+marketPill(d)+(d.grade?' · <span class="pill">'+d.grade+' ('+d.zephscore+')</span>':'')+'</div>'+
-      '<div class="num" style="margin-top:4px">Buy <b>'+gp(d.instant_sell)+'</b> → Sell <b>'+gp(d.instant_buy)+'</b> gp</div>'+
-      '<div class="num" style="margin-top:4px">Margin <b class="'+(d.margin>=0?"profit":"loss")+'">'+(d.margin>=0?"+":"")+gp(d.margin)+'</b> · ROI <b>'+d.roi+'%</b></div>'+
-      '<div class="num faint" style="margin-top:4px;font-size:12px">Volume '+
-        (d.volume!=null?'<b style="color:var(--ink)">'+gp(d.volume)+'</b>/h':'—/h')+
-        (d.volume_24h!=null?' · <b style="color:var(--ink)">'+gp(d.volume_24h)+'</b>/24h':'')+'</div>'+
-      recentBlock(d)+'</div>';
+      '<div class="ao-grid" style="margin-top:10px">'+
+        '<div><span class="ao-lab">Insta sell</span><span class="num"><b>'+gp(d.instant_sell)+'</b></span></div>'+
+        '<div><span class="ao-lab">Insta buy</span><span class="num"><b>'+gp(d.instant_buy)+'</b></span></div>'+
+        '<div><span class="ao-lab">Buy limit</span><span class="num"><b>'+(d.buy_limit?gp(d.buy_limit):"—")+'</b></span></div>'+
+        '<div><span class="ao-lab">Tax (2%)</span><span class="num">'+(d.tax!=null?gp(d.tax):"—")+'</span></div>'+
+        '<div><span class="ao-lab">Net each</span><span class="num"><b class="'+(d.margin>=0?"profit":"loss")+'">'+signedGp(d.margin)+'</b></span></div>'+
+        '<div><span class="ao-lab">ROI</span><span class="num"><b>'+d.roi+'%</b></span></div>'+
+      '</div>';
+    if(d.trends){
+      html += '<div '+line+'><span class="faint">Trend</span> 24h '+pctText(d.trends["24h"])+' · 7d '+pctText(d.trends["7d"])+' · 30d '+pctText(d.trends["30d"])+'</div>';
+    }
+    if(d.avg_margin){
+      var a = d.avg_margin, over = a.span_days>=29 ? "30d" : a.span_days>=1 ? "~"+Math.round(a.span_days)+"d so far" : "<1d so far";
+      html += '<div '+line+'><span class="faint">📊 Avg flip margin</span> <b class="'+(a.net>=0?"profit":"loss")+'">'+signedGp(a.net)+'</b> net'+
+        (a.roi!=null?' · '+(a.roi>=0?"+":"")+a.roi+'% ROI':'')+' <span class="faint">· '+gp(a.gross)+' spread · over '+over+'</span></div>';
+    }
+    html += recentBlock(d);
+    var v = d.volume_1h;
+    html += '<div '+line+'><span class="faint">Last hour</span> '+(v?'insta sells <b>'+gp(v.sells)+'</b> · insta buys <b>'+gp(v.buys)+'</b> · total <b>'+gp(v.total)+'</b>':'—')+
+      (d.volume_24h!=null?' <span class="faint">·</span> <b>'+gp(d.volume_24h)+'</b><span class="faint">/24h</span>':'')+'</div>';
+    if(d.confidence){
+      var c = d.confidence;
+      html += '<div '+line+'><span class="faint">Confidence</span> <b>'+esc(c.label)+' · '+c.score+'/100</b>'+
+        (c.age_minutes!=null?' <span class="faint">· data age</span> '+c.age_minutes+' min':'')+
+        ' <span class="faint">· Wiki ↔ community</span> '+(c.wiki_community_difference!=null?c.wiki_community_difference+'% difference':'collecting')+
+        ' <span class="faint">· '+c.reports+' report'+(c.reports===1?"":"s")+' from '+c.reporters+' member'+(c.reporters===1?"":"s")+'</span></div>';
+    }
+    if(d.buy_limit_profit!=null){
+      html += '<div '+line+'><span class="faint">💨 ZephScore</span> <b>'+(d.grade||"—")+' · '+(d.zephscore!=null?d.zephscore:"—")+'/100</b> <span class="faint">· buy-limit potential</span> <b class="'+(d.buy_limit_profit>=0?"profit":"loss")+'">'+signedGp(d.buy_limit_profit)+'</b></div>';
+    }
+    return html+'</div>';
   }
   function lookup(){
     var raw = $("#q").value.trim(); if(!raw) return;
@@ -1420,7 +1458,7 @@
     if(!names.length) return;
     $("#quote").innerHTML = '<div class="faint">Looking up '+names.length+' item'+(names.length>1?"s":"")+'…</div>';
     Promise.all(names.map(function(n){
-      return api("/api/quote?item="+encodeURIComponent(n)).catch(function(){ return {item:n, complete:false}; });
+      return api("/api/quote?item="+encodeURIComponent(n)+"&recent=5").catch(function(){ return {item:n, complete:false}; });
     })).then(function(list){
       $("#quote").innerHTML = list.map(quoteCard).join("");
     });
