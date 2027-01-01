@@ -314,11 +314,12 @@
   </div>
 
   <div class="card">
-    <div class="sec-title">🔎 Item intelligence</div>
+    <div class="sec-title">🔎 Price checking</div>
     <div class="row">
-      <input id="q" class="grow" placeholder="look up items — comma-separated, up to 8 (e.g. tume light, ek-zekkil)" autocomplete="off">
+      <input id="q" class="grow" placeholder="type an item — or several, comma-separated (e.g. tume light, ek-zekkil)" autocomplete="off">
       <button class="btn btn-ghost" id="q-go">Check</button>
     </div>
+    <div id="q-results" style="margin-top:8px"></div>
     <div id="quote" style="margin-top:8px"></div>
   </div>
 
@@ -1463,8 +1464,35 @@
       $("#quote").innerHTML = list.map(quoteCard).join("");
     });
   }
-  $("#q-go").onclick = lookup;
-  $("#q").addEventListener("keydown", function(e){ if(e.key==="Enter") lookup(); });
+  $("#q-go").onclick = function(){ $("#q-results").innerHTML = ""; lookup(); };
+  $("#q").addEventListener("keydown", function(e){ if(e.key==="Enter"){ $("#q-results").innerHTML = ""; lookup(); } });
+  // Suggestions as you type, like the slot search: the item names matching
+  // what's after the last comma. Tapping one fills it in and checks the price.
+  var QS = { timer: null, seq: 0 };
+  $("#q").addEventListener("input", function(){
+    clearTimeout(QS.timer);
+    var parts = $("#q").value.split(","), term = parts[parts.length-1].trim();
+    if(term.length < 2){ $("#q-results").innerHTML = ""; return; }
+    QS.timer = setTimeout(function(){
+      var seq = ++QS.seq;
+      api("/api/items?q="+encodeURIComponent(term)).then(function(r){
+        if(seq !== QS.seq) return;  // a newer keystroke already searched
+        var items = r.items||[];
+        $("#q-results").innerHTML = items.map(function(it){
+          return '<button class="ao-hit" data-q-item="'+esc(it.name)+'">'+itemIcon(it.id, it.name)+'<span>'+esc(it.name)+'</span></button>';
+        }).join("");
+        $("#q-results").querySelectorAll("[data-q-item]").forEach(function(b){
+          b.onclick = function(){
+            var now = $("#q").value.split(",");
+            now[now.length-1] = (now.length > 1 ? " " : "") + b.getAttribute("data-q-item");
+            $("#q").value = now.join(",");
+            $("#q-results").innerHTML = "";
+            lookup();
+          };
+        });
+      }).catch(function(){ if(seq === QS.seq) $("#q-results").innerHTML = ""; });
+    }, 220);
+  });
 
   function renderRank(r){
     function pf(n){ return '<b class="'+(n>=0?"profit":"loss")+'">'+(n>=0?"+":"")+gpShort(n)+'</b>'; }
