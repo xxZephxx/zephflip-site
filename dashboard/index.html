@@ -2241,14 +2241,14 @@
     var mine = window._scouts || [];
     var allowed = GROUPS.filter(function(x){ return TIERRANK[tier] >= TIERRANK[x.tier]; });
     if(!allowed.length){ $("#scout-help").textContent = "The scout is a paid feature — upgrade to unlock it."; $("#scout").innerHTML=""; return; }
-    $("#scout-help").textContent = "Set a budget and get pinged in Discord when a new flip fits it. Margins and min-profit are per single item, not the buy limit. One scout per market.";
+    $("#scout-help").textContent = "Set a budget and get pinged in Discord when a new flip fits it. Tidal's min profit counts the full buy limit (or what your budget buys); Stygian and Olympian use the margin per single item. Freak one-off prices are skipped. One scout per market.";
     $("#scout").innerHTML = allowed.map(function(x){
       var cur = mine.filter(function(m){ return m.group===x.g; })[0];
       return '<div style="border-top:1px solid var(--line);padding:10px 0">'+
         '<div class="row"><b>'+x.emoji+' '+x.market+' Market</b>'+(cur?'<span class="pill">'+(cur.enabled?"active":"paused")+' · '+gp(cur.cash)+' gp</span>':'')+'</div>'+
         '<div class="row" style="margin-top:8px">'+
           '<input class="grow" data-g="'+x.g+'" data-f="cash" placeholder="budget (e.g. 5b)" value="'+(cur?gpInput(cur.cash):"")+'">'+
-          '<input data-g="'+x.g+'" data-f="min_profit" placeholder="min margin" value="'+(cur&&cur.min_profit?gpInput(cur.min_profit):"")+'" style="width:110px">'+
+          '<input data-g="'+x.g+'" data-f="min_profit" placeholder="'+(x.g==="Bulk"?"min profit (limit)":"min margin")+'" title="'+(x.g==="Bulk"?"Profit on the full buy limit, or what your budget buys":"Margin on one item")+'" value="'+(cur&&cur.min_profit?gpInput(cur.min_profit):"")+'" style="width:'+(x.g==="Bulk"?"140":"110")+'px">'+
           '<input data-g="'+x.g+'" data-f="min_roi" placeholder="ROI %" value="'+(cur&&cur.min_roi?cur.min_roi:"")+'" style="width:78px">'+
           '<input data-g="'+x.g+'" data-f="min_volume" placeholder="min vol" value="'+(cur&&cur.min_volume&&cur.min_volume>1?cur.min_volume:"")+'" style="width:82px">'+
           '<select data-g="'+x.g+'" data-f="volume_window" title="volume window" style="width:76px">'+
@@ -2331,14 +2331,17 @@
           '<div class="mmid num" style="font-size:13px">'+gpShort(m.buy)+' <span class="faint">→</span> '+gpShort(m.sell)+
           ' <span class="faint">·</span> <b class="'+(m.margin>=0?"profit":"loss")+'">'+(m.margin>=0?"+":"")+gpShort(m.margin)+'</b>'+
           ' <span class="faint">· '+m.roi+'% · '+gpApprox(m.volume)+volLabel+'</span></div>'+
+          (m.profit_at_limit!=null?'<div class="num" style="font-size:12px;margin-top:3px"><b class="'+(m.profit_at_limit>=0?"profit":"loss")+'">'+(m.profit_at_limit>=0?"+":"")+gpShort(m.profit_at_limit)+'</b> <span class="faint">on '+gp(m.quantity)+' (limit or budget)</span></div>':'')+
         '</div>';
       }).join("");
     }
-    return '<table style="font-size:13px"><tr><th>Item</th><th>Buy → Sell</th><th>Margin</th><th>Vol</th><th>Grade</th></tr>'+
+    var atLimit = matches.some(function(m){ return m.profit_at_limit!=null; });
+    return '<table style="font-size:13px"><tr><th>Item</th><th>Buy → Sell</th><th>Margin</th>'+(atLimit?'<th>At limit</th>':'')+'<th>Vol</th><th>Grade</th></tr>'+
       matches.map(function(m){
         return '<tr><td><b>'+esc(m.item)+'</b></td>'+
           '<td class="num">'+gpShort(m.buy)+' <span class="faint">→</span> '+gpShort(m.sell)+'</td>'+
           '<td class="num"><b class="'+(m.margin>=0?"profit":"loss")+'">'+(m.margin>=0?"+":"")+gpShort(m.margin)+'</b> <span class="faint">· '+m.roi+'%</span></td>'+
+          (atLimit?'<td class="num"><b class="'+((m.profit_at_limit||0)>=0?"profit":"loss")+'">'+(m.profit_at_limit!=null?((m.profit_at_limit>=0?"+":"")+gpShort(m.profit_at_limit)):"—")+'</b>'+(m.quantity?' <span class="faint">× '+gp(m.quantity)+'</span>':'')+'</td>':'')+
           '<td class="num faint">'+gpApprox(m.volume)+volLabel+'</td>'+
           '<td class="faint">'+esc(m.grade)+' '+m.score+'</td></tr>';
       }).join("")+'</table>';
@@ -2360,7 +2363,7 @@
     el.innerHTML = '<div class="faint" style="font-size:12px">Scanning the market…</div>';
     api("/api/scout/matches?group="+encodeURIComponent(g)).then(function(d){
       if(!d.configured){ el.innerHTML = '<div class="faint" style="font-size:12px">Save this scout first, then find matches.</div>'; return; }
-      if(!d.matches.length){ el.innerHTML = '<div class="faint" style="font-size:12px">No matches right now with these filters — try a lower min margin or volume.</div>'; return; }
+      if(!d.matches.length){ el.innerHTML = '<div class="faint" style="font-size:12px">No matches right now with these filters — try a lower min '+(g==="Bulk"?"profit":"margin")+' or volume.</div>'; return; }
       el.innerHTML = matchList(d.matches, "/"+((d.matches[0]||{}).volume_window||"1h"));
     }).catch(function(e){ el.innerHTML = '<div class="status err">'+esc(e.message)+'</div>'; });
   }
